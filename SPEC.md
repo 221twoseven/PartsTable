@@ -160,18 +160,22 @@ These are the user-text keys the row block's text fields read. Keys stay as they
 
 **Today:** the command refuses to run without a block definition in the file, and the user has to pick a page block and a row block from a list.
 
-**Source:** `2-7 Standard.3dm` (the office Rhino template, in `%AppData%\McNeel\Rhinoceros\8.0\Localization\en-US\Template Files\`). A text scan of the file finds these blocks:
+**Source:** `2-7 Standard.3dm` (the office Rhino template, in `%AppData%\McNeel\Rhinoceros\8.0\Localization\en-US\Template Files\`). Inches. Read with rhino3dm on 2026-10-07:
 
-| Block | Role |
-|---|---|
-| `$PartsInventory_Page_11x17_A` | Page: header "<page name> - PARTS INVENTORY", date |
-| `$PartsInventory_Row_11x17_A_Small` | Row |
-| `$PartsFinishing_2Col_Page_11x17_A` | Page: header "<page name> - PARTS FINISHING" |
-| `$PartsFinishing_2Col_Row_11x17_A_Large` | Row, two columns |
+| Block | Size (in) | Contents |
+|---|---|---|
+| `$PartsInventory_Page_11x17_A` | 10 × 16 | Header "<page name> - PARTS INVENTORY", date. `$BODY` region 10 × 15. |
+| `$PartsInventory_Row_11x17_A_Small` | 10 × 0.75 | Text fields, one `$DETAIL` (1 × 0.75). 20 rows fit a `$BODY`. |
+| `$PartsFinishing_2Col_Page_11x17_A` | 10 × 16 | Header "<page name> - PARTS FINISHING". `$BODY1` and `$BODY2`, each 5 × 15. |
+| `$PartsFinishing_2Col_Row_11x17_A_Large` | 5 × 1.5 | Text fields, `$DETAIL1` and `$DETAIL2` (1.375 square each). 10 rows per column, 20 per page. |
 
-The row fields use the keys Name, DimUnits, DimX, Layer, Area, Quantity, Finish, Assembly and Notes, and the rows contain `$DETAIL`, `$DETAIL1` and `$DETAIL2` rectangles. The scan can miss names inside compressed parts of the file, so this list gets confirmed by opening the file in Rhino.
+Also in the file, and not part of the template: `TITLEBLOCK` (the office title block) and `$PartsInventory_Page_11x17_A 01` (an identical duplicate of the Inventory page).
 
-**Page sizes:** 11×17 portrait and 8.5×11 (Letter) portrait. Only 11×17 blocks were found. The aspect ratios differ (0.65 vs 0.77), so 11×17 can't simply be scaled down to Letter: **Letter needs its own page and row blocks.** Decide who draws them (3.13).
+The row fields use the keys Name, DimUnits, DimX, Layer, Area, Quantity, Finish, Assembly and Notes.
+
+**Page sizes:** 11×17 portrait and 8.5×11 (Letter) portrait. **There are no Letter blocks.** With the same 0.5" margins, a Letter page has a 7.5 × 10 drawing area, which is narrower than the 10"-wide Inventory row. Options (3.13):
+- **(a)** Draw a Letter page block (header plus a `$BODY` region), and have the plug-in scale the existing rows to fit the body's width (Inventory at 75%: rows 7.5 × 0.56, 16 per page). One new block. Text gets smaller.
+- **(b)** Draw a full set of Letter page and row blocks at full text size. Four new blocks.
 
 **New:**
 - The PartsTable blocks are exported from `2-7 Standard.3dm` into a small template file (`PartsTable/EmbeddedResources/PartsTableTemplate.3dm`, blocks only, not the full 5.7 MB office template). That file is embedded in the plug-in as a resource. Re-export it whenever the blocks change.
@@ -196,7 +200,7 @@ The template has two tables, **Parts Inventory** (small rows) and **Parts Finish
 
 **Decide:**
 - Does v1 ship both tables, or only Parts Inventory?
-- Who draws the 8.5×11 page and row blocks? It's quicker if someone who knows the office standard draws them in `2-7 Standard.3dm` with the same field keys and `$DETAIL` rectangles. Then they're exported with the rest.
+- Letter: option (a) scaled rows or (b) a full set of Letter blocks (3.11)? Either way, the new blocks are best drawn in `2-7 Standard.3dm` by someone who knows the office standard, using the same field keys and `$DETAIL`/`$BODY` names. Then they're exported with the rest.
 
 ---
 
@@ -251,7 +255,7 @@ Each step is a separate commit, so a regression can be reverted on its own.
 4. Dimensions: sorted L × W × T, or X/Y/Z as measured? (3.5)
 5. Is a nested-group test model available to verify 3.1?
 6. Ship both Parts Inventory and Parts Finishing, or Inventory only? (3.13)
-7. Who draws the 8.5×11 page and row blocks? (3.13)
+7. Letter: scale the 11×17 rows into a new Letter page block, or draw a full set of Letter blocks? Who draws them? (3.11, 3.13)
 8. Default paper size when the dialog first opens: 11×17? (3.12)
 
 Resolved 2026-10-07: template source is `2-7 Standard.3dm` (3.11); pages are 11×17 and 8.5×11 portrait; the preview shows header text and grid lines only, with no part data (3.12).
