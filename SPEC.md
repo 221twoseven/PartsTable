@@ -1,6 +1,6 @@
 # PartsTable: functionality spec
 
-Status: draft for review, 2026-10-06.
+Status: revised 2026-10-07. Supersedes the 2026-10-06 draft, which proposed a standalone app.
 Source reviewed: all of `PartsTable/PartsTableCommand.cs` (1,498 lines), `AttributesDialog.cs`, `PartsTablePlugin.cs` and `PartsTable.csproj`.
 
 **How to mark this up:** each feature ends with a **Proposal** (Keep / Change / Drop / Decide). Write your answer inline, e.g. `→ Robert: keep, but …`.
@@ -9,16 +9,16 @@ Source reviewed: all of `PartsTable/PartsTableCommand.cs` (1,498 lines), `Attrib
 
 ## 1. Goal
 
-A standalone Windows app for Project Managers:
+**Make the existing Rhino plug-in reliable enough to use on real jobs, within days.**
 
-1. Open a `.3dm` file without the Rhino UI, blocks or layouts.
-2. See a grid with one row per part. An object is a part, and a **group counts as one part**. Identical parts collapse into one row with a quantity.
-3. Each row has a thumbnail rendered in one of our custom display modes.
-4. Export to Excel/CSV.
+The plug-in already does the job: it reads the selected parts, merges identical parts into a quantity, and fills a parts table on a layout page using our own page and row blocks, with a detail-viewport thumbnail per row rendered in any of our display modes. What's wrong with it is bugs, not architecture. We fix those in place.
 
-The app never modifies the source `.3dm`.
+Success means a PM or drafter can run `PartsTable` on a real model and get a table with correct rows, quantities, dimensions, areas and thumbnails, without crashes, and without having to fix values by hand.
 
-**Out of scope:** editing models, writing back to the `.3dm`, layouts, blocks, and printing to Rhino pages.
+**Out of scope:**
+- **The standalone app.** Decided 2026-10-07: not viable. It's underdefined, and it would mean weeks of work rebuilding what Rhino already gives us (file loading, display-mode rendering, layouts) before anything is usable. The Rhino.Inside thumbnail spike (`spike/`, untracked) had unresolved capture crashes. It is shelved, not to be resumed without a new decision.
+- New output formats or new UI. Any additions wait until the fixes in section 5 have shipped.
+- Changing the row/page block contract (the user-text keys the blocks' text fields read). Existing blocks must keep working.
 
 ---
 
@@ -33,7 +33,7 @@ The app never modifies the source `.3dm`.
 5. **Layout output:** runs `_Layout`, places a "page block" and then one "row block" per row. It writes values as user text on each row block, which the block's text fields display. It creates detail viewports inside the row block's `$DETAIL` rectangles, zooms each one to the row's objects and hides everything else, and adds new layout pages as rows overflow.
 6. **Settings** persist between runs through the plug-in's settings.
 
-The extraction is the valuable part. The layout and block machinery is about 60% of the code, and we're dropping it.
+All of this stays. The layout and block machinery is the delivery mechanism, not something to replace.
 
 ---
 
@@ -46,43 +46,42 @@ The extraction is the valuable part. The layout and block machinery is about 60%
 - **RespectGroups off:** one row per selected object. Because of `GroupSelect`, that means one row per group member.
 
 **Issues:**
-- You report that toggling RespectGroups has no visible effect. The code branches on it correctly, so the suspected cause is how the toggle is read (bug B1). The test model does contain groups (22 objects, top-level groups `Group01` with 7 objects and `Group11` with 2), so "the model has no groups" is ruled out.
+- Toggling RespectGroups reportedly has no visible effect. The code branches on it correctly, so the suspected cause is how the toggle is read (bug B1). The test model does contain groups (22 objects, top-level groups `Group01` with 7 objects and `Group11` with 2).
 - "Last entry is the top-level group" is an assumption. Rhino lists groups in the order they were added to the object, which matches nesting order in normal use but isn't guaranteed. **Needs verifying on a model with nested groups.**
-- A group inside a block definition is invisible to this logic, because only the instance is in the document.
+- A group inside a block definition is invisible to this logic, because only the instance is in the document. Acceptable: the instance is one part.
 
-**Proposal:** Change. The new app always treats the top-level group as one part. It finds the top-level group by walking group membership (the group whose members are a superset), not by list position. A **"Split groups"** toggle can be added if PMs ever want per-object rows. **Decide:** do you want that toggle in v1?
+**Proposal:** Keep. Fix B1. Verify the last-entry assumption on a nested-group model, and only replace it (top-level = the group whose members are a superset) if it fails.
 
 ### 3.2 Quantity (identical parts)
 
 **Today** ([L627–696](PartsTable/PartsTableCommand.cs#L627)): two rows are "the same part" when the **sorted list of member names** and the **sorted list of member surface areas** both match. Areas are rounded to the model's absolute tolerance. Unnamed objects use their geometry type name (`Brep`, `Mesh`…). Block instances use the block definition name.
 
 **Issues:**
-- Layer, material and color are **not** part of the key. Two same-named, same-area parts with different materials merge into one row, and the row shows only one material.
-- When rows merge, the **last** one wins (`objectQuantities[key] = (rObjs, …)`). Thumbnail, Object ID, layer and so on all come from that last instance.
-- Rounding happens at a boundary (`Math.Round(area / tol) * tol`), so two "equal" areas either side of a rounding step can split into separate rows.
-- Area is a squared quantity but is rounded with a *length* tolerance.
+- Material isn't part of the key. Two same-named, same-area parts with different materials merge into one row, and the row shows only one material.
+- When rows merge, the **last** one wins (B5). Harmless while merged rows really are identical; wrong as soon as they differ in anything outside the key.
+- Rounding at a boundary (`Math.Round(area / tol) * tol`) can split two "equal" areas either side of a step into separate rows. Area is also rounded with a *length* tolerance.
 
-**Proposal:** Keep the idea (name + geometry signature) and fix the details. The key becomes name + material + rounded area (+ rounded bounding-box dimensions?). Compare within a tolerance, not by rounding. **Decide:** which fields define "same part" for PMs? Is name + material + size enough, or does layer matter too?
+**Proposal:** Change, minimally. Add material to the key. Keep the rounding approach. **Decide:** does layer belong in the key too?
 
-### 3.3 Columns
+### 3.3 Columns (row block user text)
 
-Defaults in brackets are whether the column is on by default and, for multi-object rows, the default merge mode.
+These are the user-text keys the row block's text fields read. Keys stay as they are so existing blocks keep working. Defaults in brackets are whether the column is on by default and, for multi-object rows, the default merge mode.
 
 | Column | Source today | Notes | Proposal |
 |---|---|---|---|
-| Name [on, Intersection] | `Attributes.Name`; the block definition name for block instances | For grouped rows, see 3.4. The group's *own* name is never used. | Change: use the **group name** when it has one, else merge the member names. Decide. |
-| ObjectId [on, CommaSeparated] | Object GUID(s) | Was meant for live text fields in Rhino. Means nothing to a PM. | Drop (keep internally for click-to-zoom later) |
-| Layer [on, MostCommon] | `doc.Layers[i].Name` | Short name only, so nested layers with the same name are ambiguous. | Keep, use the full path (`Parent::Child`) |
-| Material [on, MostCommon] | `rObj.RenderMaterial?.Name`, else "None" | The sort uses `GetRenderMaterial(true)` but the column uses `RenderMaterial`, which can disagree for by-layer materials. Unverified. | Keep, use one consistent lookup that resolves by-layer and by-parent |
-| Color [off, MostCommon] | `Attributes.DrawColor(doc)` as hex | Resolves by-layer color. | Keep (off by default?) |
+| Name [on, Intersection] | `Attributes.Name`; the block definition name for block instances | The group's *own* name is never used. | Change: use the **group name** when it has one, else the merge mode. Decide. |
+| ObjectId [on, CommaSeparated] | Object GUID(s) | Used by live text fields in Rhino. | Keep |
+| Layer [on, MostCommon] | `doc.Layers[i].Name` | Short name only, so nested layers with the same name are ambiguous. | Keep. Decide: full path (`Parent::Child`)? |
+| Material [on, MostCommon] | `rObj.RenderMaterial?.Name`, else "None" | The sort uses `GetRenderMaterial(true)` but the column uses `RenderMaterial`, which can disagree for by-layer materials. Unverified. | Keep. Use one lookup for both. |
+| Color [off, MostCommon] | `Attributes.DrawColor(doc)` as hex | Resolves by-layer color. | Keep |
 | DimX / DimY / DimZ [on] | Oriented bounding box (3.5) | Formatted per the current dimension style. | Keep |
-| DimXYZ [off] | "XxYxZ" | | Keep as a format option |
+| DimXYZ [off] | "XxYxZ" | | Keep |
 | DimUnits [on, Name or Symbol] | Dimension style's length unit | | Keep |
-| Area [off] | Sum of `AreaMassProperties` | **Bug B6:** unit scaling is wrong. | Keep, fixed |
+| Area [off] | Sum of `AreaMassProperties` | **B6:** unit scaling is wrong. | Keep, fixed |
 | Quantity [on] | 3.2 | | Keep |
-| QuantityMultiplier [off] | Always "1" | Was a hook for text-field maths. | Drop. An editable "× assemblies" field in the app is a possibility. Decide. |
-| Finish / Assembly / Notes [on/on/off] | Blank placeholders | Filled in by hand on the layout. | **Decide:** editable columns in the grid that are saved per model (sidecar file) and exported? |
-| PageRowNum, NumPageRows, TotalRowNum, NumTotalRows; page attributes Page, NumPages, DimUnits, Notes | Layout pagination | | Drop. A row number column is enough. |
+| QuantityMultiplier [off] | Always "1" | Hook for text-field maths. | Keep |
+| Finish / Assembly / Notes [on/on/off] | Blank placeholders | Filled in by hand on the layout. | Keep |
+| PageRowNum, NumPageRows, TotalRowNum, NumTotalRows; page attributes Page, NumPages, DimUnits, Notes | Layout pagination | | Keep |
 
 ### 3.4 Merging attributes for grouped rows
 
@@ -93,11 +92,11 @@ Defaults in brackets are whether the column is on by default and, for multi-obje
 - **Intersection:** the longest common substring of the members' values.
 
 **Issues:**
-- Intersection, which is the default for Name, is character-based and not word-based. `"Dresser Side", "Dresser Top"` gives `"Dresser "` with a trailing space. `"Leg", "Shelf"` gives `"e"`.
+- Intersection, the default for Name, is character-based. `"Dresser Side", "Dresser Top"` gives `"Dresser "` with a trailing space. `"Leg", "Shelf"` gives `"e"`.
 - CommaSeparated repeats duplicates.
 - A global `groupHandling` setting is loaded and saved but never used ([L148](PartsTable/PartsTableCommand.cs#L148)). The help text describes a "GroupHandling" command option that doesn't exist.
 
-**Proposal:** Simplify. Use the group's name when it has one. Otherwise use the common word prefix of the member names, falling back to the first name. For layer, material and color, show the single value if all members agree, else "Mixed", with the distinct values in a tooltip or an expanded child row. **Decide:** is that OK, or do PMs need the per-column modes?
+**Proposal:** Keep the modes. Make Intersection word-based (common leading words, trimmed; fall back to the first name when nothing is shared). De-duplicate CommaSeparated. Delete the dead `groupHandling` setting and its help text.
 
 ### 3.5 Dimensions (oriented bounding box)
 
@@ -105,32 +104,25 @@ Defaults in brackets are whether the column is on by default and, for multi-obje
 1. Collect every **planar** face of each object. Breps, extrusions and SubDs are converted to Breps, and each mesh face becomes a small Brep. Block instances recurse into the definition.
 2. For each face, sum the areas of the *other* faces that are coplanar with it within tolerance. The face with the largest sum gives the "majority plane".
 3. In a group, the member whose majority plane has the largest coplanar area provides the plane for the whole row.
-4. The row's size is the bounding box of all members, measured in that plane. DimZ is therefore the thickness normal to the main face. That's well suited to sheet goods and panels.
+4. The row's size is the bounding box of all members, measured in that plane. DimZ is therefore the thickness normal to the main face, which suits sheet goods and panels.
 
-**Issues:**
-- **B7:** a face doesn't count its own area. A part whose largest face has no coplanar partner can lose to smaller faces that do. For a simple box nothing is coplanar, so every score is 0 and **the first face wins by accident**.
-- **B8:** in-plane rotation (which edge is X and which is Y) comes from the face's surface parameterization, so it's arbitrary. Panels at an angle to their face's UV give boxes that are too big.
-- **B9:** for block instances, faces are taken from the *definition* (untransformed) while the box is measured on the *instance*. Rotated or scaled blocks get the wrong plane.
-- **B10:** no planar faces (spheres, pipes, organic SubD, curves) means the plane is `Plane.Unset`. What that produces is undefined and unverified.
-- **B11:** the `Surface` branch never runs (`GetType() == typeof(Surface)`, but `Surface` is abstract), so lone planar surfaces contribute nothing.
-- **B12:** meshes: it reads `mesh.Normals[index]`, which throws if the mesh has no normals, and building one Brep per mesh face is extremely slow on real meshes.
-- The order of DimX and DimY isn't normalized. Many parts lists expect L ≥ W ≥ T.
+**Issues:** B7–B12 in section 4. The worst is B7: for a simple box nothing is coplanar, so every score is 0 and **the first face wins by accident**. DimX/DimY order isn't normalized either.
 
-**Proposal:** Keep the concept and rewrite the algorithm:
-- Plane = the largest total area of coplanar planar faces, **including the face's own area**.
-- In-plane rotation = the minimum-area rectangle of the projected geometry (rotating calipers on the 2D hull). Fallback when there are no planar faces: the minimum-volume box from PCA, or the world-aligned box.
-- Output length, width and thickness sorted, with an option for raw X, Y and Z.
-- Transform instance geometry before measuring.
+**Proposal:** Keep the algorithm and fix it in place:
+- Count each face's own area in its score (B7).
+- Transform block instance geometry before measuring (B9).
+- Fall back to the world-aligned box when there are no planar faces (B10).
+- Fix the `Surface` check (B11).
+- Meshes: compute normals when missing; group coplanar mesh faces by normal instead of building a Brep per face (B12).
+- B8 (arbitrary in-plane rotation) needs a minimum-area rectangle. Second pass, only if angled panels show up oversized on real jobs.
 
-**Decide:** sorted L × W × T, or X/Y/Z?
+**Decide:** sort to L ≥ W ≥ T, or keep X/Y/Z as measured?
 
 ### 3.6 Area
 
 **Today:** the sum of `AreaMassProperties.Compute` per object, recursing into block definitions.
 
-**Issues:**
-- **B6:** it's scaled by the *linear* unit factor (`area * UnitScale`) when it should use the factor squared.
-- **B9 applies here too:** block instance scale is ignored.
+**Issues:** scaled by the *linear* unit factor instead of its square (B6). Block instance scale is ignored (B9).
 
 **Proposal:** Keep, fixed.
 
@@ -138,104 +130,73 @@ Defaults in brackets are whether the column is on by default and, for multi-obje
 
 **Today** ([L894–898](PartsTable/PartsTableCommand.cs#L894), [L1390](PartsTable/PartsTableCommand.cs#L1390)): values are converted from model units to the **current dimension style's** length unit, with its display mode (decimal, fractional inches, or feet-inches) and precision. Fractions are rewritten into Rhino's `[[x/y]]` stacked-fraction syntax.
 
-**Issues:**
-- **B13:** the stacked-fraction rewrite splits on `-`, which mangles feet-inches (`1'-2 1/2"`).
-- "Current dimension style" is whatever was last active in the file. Unpredictable for a PM.
+**Issues:** the stacked-fraction rewrite splits on `-`, which mangles feet-inches (`1'-2 1/2"`) (B13).
 
-**Proposal:** Change. App setting: output unit plus decimal/fraction and precision, defaulting to the model's dimension style. Export raw numbers to Excel (with the unit in the header) so they can be summed. No stacked-fraction syntax.
+**Proposal:** Keep, and fix B13. Following the dimension style is right for a layout: the table matches the drawing's dimensions.
 
 ### 3.8 Sorting
 
 **Today** ([L703–764](PartsTable/PartsTableCommand.cs#L703)): sort by Name, Layer or Material, or None.
 
-**Issues:**
-- **B14:** the sort key "None" is `objectIndex.ToString()` in a string-sorted dictionary, which orders rows 0, 1, 10, 11, 2…
-- **B15:** "Material" sorting dereferences `RenderMaterial.Name` without a null check and can crash.
-
-**Proposal:** Drop. Use the grid's click-to-sort columns instead (built into the grid control).
+**Proposal:** Keep. Fix B14 ("None" sorts as strings) and B15 (null material crash).
 
 ### 3.9 Thumbnails
 
 **Today** ([L1082–1135](PartsTable/PartsTableCommand.cs#L1082)): one detail viewport per `$DETAIL` rectangle in the row block. The view is chosen by name suffix (`_Top`, `_SW`…) and otherwise cycles SW, NE, SE, NW, Top, Front, Right, Bottom, Back, Left. Options: parallel or perspective (50 mm lens), "Isolate" (hide everything else in that detail), and any installed display mode (default "Shaded").
 
-**Proposal:** Keep the concept:
-- One thumbnail per row, plus an optional larger preview.
-- App settings (as planned): the folder of display-mode `.ini` files and their textures, the default mode, size, view (named directions as above) and projection.
-- Isolation is always on.
-- No grid, axes or world-axis icon.
+**Proposal:** Keep as is. Rhino renders our display modes natively here, which is exactly what the standalone spike couldn't do reliably. Check that Projection and Isolate actually take effect once B1 is fixed.
 
 ### 3.10 Settings and UI
 
-**Today:**
-- Settings persist in Rhino's plug-in settings.
-- Margins are loaded but never used (**B16**).
-- A hard-coded `rowAttributesDict` decides whether dimensions are computed. It ignores the user's checkbox choices, so dimensions are always computed (**B17**).
-- `pageAttributesDict` is unused.
+**Today:** settings persist in Rhino's plug-in settings. Margins are loaded but never used (B16). A hard-coded `rowAttributesDict` decides whether dimensions are computed, ignoring the user's checkbox choices (B17). `pageAttributesDict` is unused.
 
-**Proposal:** a single `settings.json` next to the exe (or in `%AppData%`). It holds: display-mode folder, default mode, thumbnail size, view and projection, units, and visible columns.
+**Proposal:** Keep the command-line UI and plug-in settings. Fix B2 and B17. Delete the unused margin settings and `pageAttributesDict`.
 
 ---
 
-## 4. Bug list (from this review)
+## 4. Bug list
 
-**Carries over?** answers whether the bug matters for the new app.
+**Priority:** P1 = wrong output or crash, fix before handing it to anyone. P2 = fix if time allows. P3 = cleanup.
 
-| # | Where | Bug | Carries over? |
+| # | Where | Bug | Priority |
 |---|---|---|---|
-| B1 | [L411](PartsTable/PartsTableCommand.cs#L411) | Toggles are read through `getOption.Option().CurrentToggleValue`, not `respectGroupsToggle.CurrentValue`. This is the likely cause of "RespectGroups has no effect"; Projection and Isolate may be affected too. Not yet proven. | No (new UI) |
-| B2 | [L256](PartsTable/PartsTableCommand.cs#L256) | `attributesKVP != null \|\| attributesKVP.Length != 0` should be `&&`, so a null value throws. `dict[kvp.Key]` also throws if a saved key is ever renamed or removed. | No |
-| B3 | [L222](PartsTable/PartsTableCommand.cs#L222) | `stringGroup == null \| stringGroup.Count == 0`: the non-short-circuit `\|` throws on null. | No |
-| B4 | [L1359](PartsTable/PartsTableCommand.cs#L1359) | `GetStringIntersection` mutates the caller's list, and the result is character-based (3.4). | Rewritten |
-| B5 | [L690](PartsTable/PartsTableCommand.cs#L690) | Merged rows keep the *last* instance's objects. | Rewritten |
-| B6 | [L1041](PartsTable/PartsTableCommand.cs#L1041) | Area is scaled by the linear factor, not its square. | Fix in port |
-| B7 | [L1289](PartsTable/PartsTableCommand.cs#L1289) | A face's own area isn't counted in its plane score. | Fix in port |
-| B8 | [L1035](PartsTable/PartsTableCommand.cs#L1035) | Arbitrary in-plane rotation of the bounding box. | Fix in port |
-| B9 | [L1157](PartsTable/PartsTableCommand.cs#L1157), [L1182](PartsTable/PartsTableCommand.cs#L1182) | Block instance transform ignored for area and plane. | Fix in port |
-| B10 | [L1248](PartsTable/PartsTableCommand.cs#L1248) | `Plane.Unset` when there are no planar faces gives undefined dimensions. | Fix in port |
-| B11 | [L1235](PartsTable/PartsTableCommand.cs#L1235) | `typeof(Surface)` check never matches. | Fix in port |
-| B12 | [L1218](PartsTable/PartsTableCommand.cs#L1218) | Mesh normals index can throw, and building one Brep per mesh face is very slow. | Fix in port |
-| B13 | [L1409](PartsTable/PartsTableCommand.cs#L1409) | Fraction rewrite mangles feet-inches. | No (no stacked fractions) |
-| B14 | [L758](PartsTable/PartsTableCommand.cs#L758) | "None" sort orders rows as strings. | No |
-| B15 | [L743](PartsTable/PartsTableCommand.cs#L743) | Null `RenderMaterial` crashes the Material sort. | Check in port |
-| B16 | [L308](PartsTable/PartsTableCommand.cs#L308) | Margin settings are loaded and never used. | No |
-| B17 | [L767](PartsTable/PartsTableCommand.cs#L767) | Whether dimensions are computed reads a hard-coded dictionary, not the user's choices. | No |
-| B18 | [L48](PartsTable/PartsTableCommand.cs#L48) | Escape handler isn't unsubscribed on early returns, so it leaks across runs. | No |
+| B1 | [L411](PartsTable/PartsTableCommand.cs#L411) | Toggles are read through `getOption.Option().CurrentToggleValue`, not `respectGroupsToggle.CurrentValue`. Likely cause of "RespectGroups has no effect"; Projection and Isolate may be affected too. Not yet proven. | P1 |
+| B2 | [L256](PartsTable/PartsTableCommand.cs#L256) | `attributesKVP != null \|\| attributesKVP.Length != 0` should be `&&`, so a null value throws. `dict[kvp.Key]` also throws if a saved key is ever renamed or removed. | P1 |
+| B3 | [L222](PartsTable/PartsTableCommand.cs#L222) | `stringGroup == null \| stringGroup.Count == 0`: the non-short-circuit `\|` throws on null. | P1 |
+| B4 | [L1359](PartsTable/PartsTableCommand.cs#L1359) | `GetStringIntersection` mutates the caller's list, and the result is character-based (3.4). | P1 |
+| B5 | [L690](PartsTable/PartsTableCommand.cs#L690) | Merged rows keep the *last* instance's objects. | P2 |
+| B6 | [L1041](PartsTable/PartsTableCommand.cs#L1041) | Area is scaled by the linear factor, not its square. | P1 |
+| B7 | [L1289](PartsTable/PartsTableCommand.cs#L1289) | A face's own area isn't counted in its plane score. | P1 |
+| B8 | [L1035](PartsTable/PartsTableCommand.cs#L1035) | Arbitrary in-plane rotation of the bounding box. | P2 |
+| B9 | [L1157](PartsTable/PartsTableCommand.cs#L1157), [L1182](PartsTable/PartsTableCommand.cs#L1182) | Block instance transform ignored for area and plane. | P1 |
+| B10 | [L1248](PartsTable/PartsTableCommand.cs#L1248) | `Plane.Unset` when there are no planar faces gives undefined dimensions. | P1 |
+| B11 | [L1235](PartsTable/PartsTableCommand.cs#L1235) | `typeof(Surface)` check never matches. | P1 |
+| B12 | [L1218](PartsTable/PartsTableCommand.cs#L1218) | Mesh normals index can throw, and building one Brep per mesh face is very slow. | P1 |
+| B13 | [L1409](PartsTable/PartsTableCommand.cs#L1409) | Fraction rewrite mangles feet-inches. | P1 |
+| B14 | [L758](PartsTable/PartsTableCommand.cs#L758) | "None" sort orders rows as strings (0, 1, 10, 11, 2…). | P1 |
+| B15 | [L743](PartsTable/PartsTableCommand.cs#L743) | Null `RenderMaterial` crashes the Material sort. | P1 |
+| B16 | [L308](PartsTable/PartsTableCommand.cs#L308) | Margin settings are loaded and never used. | P3 |
+| B17 | [L767](PartsTable/PartsTableCommand.cs#L767) | Whether dimensions are computed reads a hard-coded dictionary, not the user's choices. | P2 |
+| B18 | [L48](PartsTable/PartsTableCommand.cs#L48) | Escape handler isn't unsubscribed on early returns, so it leaks across runs. | P1 |
 
 ---
 
-## 5. Technology: where the expectation sits
+## 5. Plan
 
-| Option | Reads names, layers, materials, groups | Areas and oriented boxes | Renders our display modes | Needs a Rhino licence per PM | Notes |
-|---|---|---|---|---|---|
-| **Rhino.Inside (chosen)** | Yes | Yes (full RhinoCommon) | Yes | **Yes**. An expired 90-day evaluation stops plug-ins and Rhino.Inside. | Spike: renders "Bobi 3" correctly on the first capture; the second capture crashes in a console host (see 6). |
-| **rhino3dm** (McNeel's open-source library, MIT; the basis of the web 3dm viewers) | Yes | Bounding boxes yes. Area and planar-face analysis are limited (no `AreaMassProperties`), so we'd have to compute them from the mesh ourselves. | **No.** Only render meshes stored in the file, through our own renderer (e.g. three.js or a WebView), which won't match Rhino display modes. | No | Possible fallback for a "no Rhino installed" mode with plain shaded thumbnails. |
-| **"Free Rhino Viewer"** | — | — | — | — | McNeel has no current free Windows viewer and nothing open source to borrow from. The old Rhino 3DM Viewer was discontinued years ago, and McNeel now points people to the evaluation version. The free viewers available are the iOS app (iRhino 3D) and browser viewers built on rhino3dm. **Decide:** was a specific viewer meant? |
-| **Embedded preview image** | — | — | Whole-model image only, in whatever view was saved | No | Every `.3dm` carries a small preview bitmap. Not per-part, so not useful for rows. |
+1. **Crashes and dead options:** B1, B2, B3, B15, B18. Confirm RespectGroups, Projection and Isolate change the output.
+2. **Correct numbers:** B6, B7, B9, B10, B11, B12, B13. Check DimX/Y/Z and Area against hand measurements on the test model plus one real job.
+3. **Correct rows:** B4, B14, material in the quantity key (3.2), group name for Name (3.3, if agreed).
+4. **Cleanup:** dead `groupHandling`, margins, `pageAttributesDict`.
+5. **Hand off** a build to one PM. Fix what they hit before taking on any P2.
 
-**Conclusion:** Rhino.Inside stays. The open-source piece worth knowing about is **rhino3dm**. It could let the app open files and show the table on machines without a Rhino licence, with plain thumbnails instead of display-mode renders, if that ever matters. **Decide:** does every PM have (or can they get) a Rhino 8 licence?
-
----
-
-## 6. Spike results so far (Rhino.Inside, thumbnails)
-
-- Rhino.Inside 8.0.7-beta plus RhinoCommon 8 builds and starts against Rhino 8.35.
-- The `.ini` import works, and so does rewriting the texture path (`Filename=` line). The environment map renders.
-- **Fixed:** opening the user's `.3dm` directly let Rhino save it back after objects were hidden. The app must always open a temporary copy.
-- **Open:**
-  - With no window, every capture fails.
-  - With a hidden window, the first capture works and any second capture crashes Rhino.
-  - `ViewCapture` ignored the custom display mode.
-  - Next try: a WinForms host with a message loop (the real app will be one anyway). Fallback: one short-lived Rhino process per batch of thumbnails.
+Each step is a separate commit, so a regression can be reverted on its own.
 
 ---
 
-## 7. Open questions (summary)
+## 6. Open questions
 
-1. Groups: always one row per top-level group, or a "Split groups" toggle too? (3.1)
-2. What makes two parts "identical" for the quantity? (3.2)
-3. Group name vs merged member names; "Mixed" vs per-column merge modes. (3.3, 3.4)
-4. Editable Finish, Assembly and Notes columns saved per model? Quantity multiplier? (3.3)
-5. Dimensions as sorted L × W × T, or X/Y/Z? (3.5)
-6. Units: follow the model's dimension style, or an app setting? (3.7)
-7. Do all PMs have Rhino 8 licences? Was a specific "free Rhino Viewer" meant? (5)
-8. Export: Excel with embedded thumbnails, CSV, or both?
+1. Name for a grouped row: the group's own name when it has one? (3.3)
+2. Does layer belong in the "identical part" key? (3.2)
+3. Layer column: short name or full path? (3.3)
+4. Dimensions: sorted L × W × T, or X/Y/Z as measured? (3.5)
+5. Is a nested-group test model available to verify 3.1?
