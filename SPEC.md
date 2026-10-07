@@ -203,7 +203,7 @@ The row fields use the keys Name, DimUnits, DimX, Layer, Area, Quantity, Finish,
 **Today:** options are command-line toggles plus checkbox dialogs.
 
 **New:** after selection, the command opens a floating Eto dialog (Eto ships with RhinoCommon). It holds:
-- **Options:** table type (if both tables are kept, see 3.13), display mode, projection, isolate, sorting, respect groups, and visible columns.
+- **Options:** table type (if both tables are kept, see 3.13), display mode, projection, isolate, sorting, List mode (Assemblies or Components, 3.1), and visible columns.
 - **Preview:** the empty page as it will print: the page block's header text and the row grid lines (page block plus empty row blocks, filled to as many rows as fit). It's drawn from the template's curves and text, scaled to fit, and redraws when the table type changes. **No part data and no thumbnails in the preview** (decided 2026-10-07), so it doesn't wait on extraction.
 - **OK** runs the extraction and creates the layout pages in one undo record, so a single Undo removes them. **Cancel** changes nothing.
 
