@@ -160,9 +160,22 @@ These are the user-text keys the row block's text fields read. Keys stay as they
 
 **Today:** the command refuses to run without a block definition in the file, and the user has to pick a page block and a row block from a list.
 
+**Source:** `2-7 Standard.3dm` (the office Rhino template, in `%AppData%\McNeel\Rhinoceros\8.0\Localization\en-US\Template Files\`). A text scan of the file finds these blocks:
+
+| Block | Role |
+|---|---|
+| `$PartsInventory_Page_11x17_A` | Page: header "<page name> - PARTS INVENTORY", date |
+| `$PartsInventory_Row_11x17_A_Small` | Row |
+| `$PartsFinishing_2Col_Page_11x17_A` | Page: header "<page name> - PARTS FINISHING" |
+| `$PartsFinishing_2Col_Row_11x17_A_Large` | Row, two columns |
+
+The row fields use the keys Name, DimUnits, DimX, Layer, Area, Quantity, Finish, Assembly and Notes, and the rows contain `$DETAIL`, `$DETAIL1` and `$DETAIL2` rectangles. The scan can miss names inside compressed parts of the file, so this list gets confirmed by opening the file in Rhino.
+
+**Page sizes:** 11×17 portrait and 8.5×11 (Letter) portrait. Only 11×17 blocks were found. The aspect ratios differ (0.65 vs 0.77), so 11×17 can't simply be scaled down to Letter: **Letter needs its own page and row blocks.** Decide who draws them (3.13).
+
 **New:**
-- The page and row blocks live in a template `.3dm` embedded in the plug-in as a resource.
-- When the command runs, it checks for its blocks by fixed names (e.g. `PartsTable Page`, `PartsTable Row`). If they're missing, it reads the template with `File3dm` and adds the definitions with `doc.InstanceDefinitions.Add`. No `_Insert` and no prompts.
+- The PartsTable blocks are exported from `2-7 Standard.3dm` into a small template file (`PartsTable/EmbeddedResources/PartsTableTemplate.3dm`, blocks only, not the full 5.7 MB office template). That file is embedded in the plug-in as a resource. Re-export it whenever the blocks change.
+- When the command runs, it checks for its blocks by the names above. If they're missing, it reads the template with `File3dm` and adds the definitions with `doc.InstanceDefinitions.Add`. No `_Insert` and no prompts.
 - **Units:** the template is drawn in one unit system. Its geometry is scaled to the document's page units on import, so the table comes out the right size in a millimetre file and an inch file alike.
 - **Versioning:** a version number is stored on the definition. If the file holds an older version, the definition is replaced, so template changes reach files where the plug-in has already run.
 - The template stays flat (no nested blocks) and keeps the `$DETAIL` rectangles and user-text fields described in 2 and 3.3.
@@ -173,11 +186,17 @@ These are the user-text keys the row block's text fields read. Keys stay as they
 **Today:** options are command-line toggles plus checkbox dialogs.
 
 **New:** after selection, the command opens a floating Eto dialog (Eto ships with RhinoCommon). It holds:
-- **Options:** display mode, projection, isolate, sorting, respect groups, visible columns, and paper size and orientation (this replaces the `_Layout` prompt).
-- **Preview:** a grid of the rows exactly as they'll be written (name, quantity, dimensions, area, and so on), updated live as options change. This also makes wrong numbers visible before anything is placed.
-- **OK** creates the layout pages in one undo record, so a single Undo removes them. **Cancel** changes nothing.
+- **Options:** table type (if both tables are kept, see 3.13), paper size (11×17 or 8.5×11, both portrait, replacing the `_Layout` prompt), display mode, projection, isolate, sorting, respect groups, and visible columns.
+- **Preview:** the empty page as it will print: the page block's header text and the row grid lines (page block plus empty row blocks, filled to as many rows as fit). It's drawn from the template's curves and text, scaled to fit, and redraws when the paper size or table type changes. **No part data and no thumbnails in the preview** (decided 2026-10-07), so it doesn't wait on extraction.
+- **OK** runs the extraction and creates the layout pages in one undo record, so a single Undo removes them. **Cancel** changes nothing.
 
-A full visual preview of the page (thumbnails included) inside the dialog is not planned. Building the real layout and undoing it does the same job for much less work. **Decide:** is the row grid enough?
+### 3.13 Table types and paper sizes (new)
+
+The template has two tables, **Parts Inventory** (small rows) and **Parts Finishing** (two columns, large rows), both 11×17 only.
+
+**Decide:**
+- Does v1 ship both tables, or only Parts Inventory?
+- Who draws the 8.5×11 page and row blocks? It's quicker if someone who knows the office standard draws them in `2-7 Standard.3dm` with the same field keys and `$DETAIL` rectangles. Then they're exported with the rest.
 
 ---
 
@@ -214,11 +233,11 @@ A full visual preview of the page (thumbnails included) inside the dialog is not
 2. **Correct numbers:** B6, B7, B9, B10, B11, B12, B13. Check DimX/Y/Z and Area against hand measurements on the test model plus one real job.
 3. **Correct rows:** B4, B14, material in the quantity key (3.2), group name for Name (3.3, if agreed).
 4. **Built-in template (3.11):** embed the template, auto-add it, scale it to units, and replace `_Layout` with `AddPageView`. Done when the command runs on a blank default file.
-5. **Dialog (3.12):** options, row preview grid, OK and Cancel. Remove the command-line options and the block pickers.
+5. **Dialog (3.12):** options, empty-page preview, OK and Cancel. Remove the command-line options and the block pickers.
 6. **Cleanup:** dead `groupHandling`, margins, `pageAttributesDict`, the block-precondition help text.
 7. **Hand off** a build to one PM. Fix what they hit before taking on any P2.
 
-Steps 1–3 come first because the dialog's preview shows the extraction's output, so it has to be right. If time runs short, 4 matters more than 5: the command-line UI works, but failing on a blank file doesn't.
+Steps 1–3 come first because wrong numbers on a finished layout are the worst outcome. If time runs short, 4 matters more than 5: the command-line UI works, but failing on a blank file doesn't.
 
 Each step is a separate commit, so a regression can be reverted on its own.
 
@@ -231,6 +250,8 @@ Each step is a separate commit, so a regression can be reverted on its own.
 3. Layer column: short name or full path? (3.3)
 4. Dimensions: sorted L × W × T, or X/Y/Z as measured? (3.5)
 5. Is a nested-group test model available to verify 3.1?
-6. Which existing page and row blocks become the built-in template? Send the `.3dm` that holds them. (3.11)
-7. Default paper size and orientation for a blank file? (3.12)
-8. Dialog preview: is the row grid enough, or is a full-page preview required? (3.12)
+6. Ship both Parts Inventory and Parts Finishing, or Inventory only? (3.13)
+7. Who draws the 8.5×11 page and row blocks? (3.13)
+8. Default paper size when the dialog first opens: 11×17? (3.12)
+
+Resolved 2026-10-07: template source is `2-7 Standard.3dm` (3.11); pages are 11×17 and 8.5×11 portrait; the preview shows header text and grid lines only, with no part data (3.12).
