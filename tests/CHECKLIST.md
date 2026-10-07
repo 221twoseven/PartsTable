@@ -24,4 +24,4 @@ Start Rhino from Visual Studio with F5 (profile **Rhino 8 - netcore**), so the d
 ## Dialog (step 5 onward)
 - [ ] The dialog opens with the last-used options and shows the empty-page preview.
 - [ ] Cancel: nothing added to the file.
-- [ ] OK, then one `Undo`: all added pages and blocks instances are gone.
+- [ ] OK, then one `Undo`: all added pages and block instances are gone.
