@@ -32,7 +32,7 @@ The command opens **one floating dialog** with every option and a preview. OK cr
 
 1. **Precondition:** the document must contain at least one block definition. Otherwise the command stops with a help message ([L109](PartsTable/PartsTableCommand.cs#L109)).
 2. **Selection:** the user picks objects. Picking any member of a group selects the whole group (`GroupSelect = true`, [L321](PartsTable/PartsTableCommand.cs#L321)).
-3. **Options** on the command line ([L367](PartsTable/PartsTableCommand.cs#L367)): DisplayMode, Projection, Isolate, SortingMode, RespectGroups, PageBlock, RowBlock, PageAttributes and RowAttributes (each opens a checkbox dialog), and Help.
+3. **Options** on the command line ([L367](PartsTable/PartsTableCommand.cs#L367)): DisplayMode, Projection, Isolate, SortingMode, RespectGroups (replaced by the List mode, 3.1), PageBlock, RowBlock, PageAttributes and RowAttributes (each opens a checkbox dialog), and Help.
 4. **Rows:** objects are bucketed into rows (by group or by object), identical rows are merged into a quantity, and rows are sorted.
 5. **Layout output:** runs `_Layout`, places a "page block" and then one "row block" per row. It writes values as user text on each row block, which the block's text fields display. It creates detail viewports inside the row block's `$DETAIL` rectangles, zooms each one to the row's objects and hides everything else, and adds new layout pages as rows overflow.
 6. **Settings** persist between runs through the plug-in's settings.
@@ -43,18 +43,33 @@ Steps 2, 4, 5 and 6 stay. Step 1 goes: the plug-in supplies its own blocks (3.11
 
 ## 3. Feature inventory
 
-### 3.1 Row bucketing (groups)
+### 3.1 What counts as a part (groups and blocks)
 
-**Today** ([L556–620](PartsTable/PartsTableCommand.cs#L556)):
-- **RespectGroups on:** an object in one or more groups is keyed by the **last** entry of `GetGroupList()`, assumed to be the top-level group. The row then gets **all members of that group**, including ones that weren't selected. Ungrouped objects get one row each.
-- **RespectGroups off:** one row per selected object. Because of `GroupSelect`, that means one row per group member.
+**Today** ([L556–620](PartsTable/PartsTableCommand.cs#L556)): with RespectGroups on, an object in a group is keyed by the **last** entry of `GetGroupList()` (assumed to be the top-level group) and the row gets all members of that group. With it off, one row per selected object. A block instance is always one part: name from the block definition, area and faces from the untransformed definition (B9). Groups inside a block definition are never seen.
 
-**Issues:**
-- Toggling RespectGroups reportedly has no visible effect. The code branches on it correctly, so the suspected cause is how the toggle is read (bug B1). The test model does contain groups (22 objects, top-level groups `Group01` with 7 objects and `Group11` with 2).
-- "Last entry is the top-level group" is an assumption. Rhino lists groups in the order they were added to the object, which matches nesting order in normal use but isn't guaranteed. **Needs verifying on a model with nested groups.**
-- A group inside a block definition is invisible to this logic, because only the instance is in the document. Acceptable: the instance is one part.
+**Rule (decided 2026-10-07).** The dialog has a **List** option with two modes, replacing RespectGroups:
 
-**Proposal:** Keep. Fix B1. Verify the last-entry assumption on a nested-group model, and only replace it (top-level = the group whose members are a superset) if it fails.
+| | **Assemblies** (packing lists) | **Components** (CNC tracking) |
+|---|---|---|
+| Unit | The outermost group or block instance an object belongs to, else the object | Broken down through groups and blocks (including nested blocks) to components |
+| Quantity | 12 `Drawer` instances = Drawer × 12 | 12 drawers with 2 `Side A` each = Side A × 24 |
+| Assembly column | Blank | Name of the outermost block or group the component came from |
+| Name column | The unit's name (below) | The component's name (below) |
+
+**What a component is:** a group or block with **at most one closed solid** is a component and is never split, in either mode. Any open surfaces or other non-solid geometry in it go with the solid. This covers the main use case of a CNC substrate (closed polysurface) grouped with its vinyl graphic (an open, texture-mapped surface). A group or block with two or more solids is an assembly, and Components mode splits it into its sub-groups, block instances and loose objects, then applies the same test to each. Loose non-solid objects left over in an assembly become their own rows. Solid = closed Brep, Extrusion, SubD or mesh (`IsSolid`). This test is geometric, not name-based.
+
+**Names:** the plug-in never parses names. Naming conventions vary by designer (`Assembly_Component_A-1`, `Assembly-Component-B_Top-A`, `ComponentTop`). It reports names exactly as modelled:
+- Unit or assembly name: the group's name, else the block instance's own name, else the block definition's name. Rhino's automatic group names (`Group01`, `Group11`, …) count as no name.
+- Component name: the group's name when the component is a group (same rule as above), else the object's name, else the solid's name.
+- No name anywhere: the geometry type (`Brep`, `Mesh`, …), as today.
+
+**Rows:** rows are per assembly. The same component in two assemblies gives two rows (`Bottom`, Assembly `Drawer A` × 12 and `Bottom`, Assembly `Drawer B` × 8).
+
+**Measuring:** size, area, layer and material come from the component's solid, measured where it sits in the model (block transforms applied, B9). Open surfaces (vinyl) are drawn in the thumbnail but don't add to area or change the material.
+
+**Thumbnails:** a component inside a block isn't its own object in the file, so a detail can't isolate it. The plug-in places a copy of each such component on a hidden `PartsTable` layer, visible only in that row's detail, and deletes the copies with the layout pages. **Decide:** is adding hidden copies to the file acceptable?
+
+**To verify:** that "last entry of `GetGroupList()`" is the outermost group on a model with nested groups, and that group membership is kept for objects inside block definitions.
 
 ### 3.2 Quantity (identical parts)
 
@@ -73,7 +88,7 @@ These are the user-text keys the row block's text fields read. Keys stay as they
 
 | Column | Source today | Notes | Proposal |
 |---|---|---|---|
-| Name [on, Intersection] | `Attributes.Name`; the block definition name for block instances | The group's *own* name is never used. | Change: use the **group name** when it has one, else the merge mode. Decide. |
+| Name [on, Intersection] | `Attributes.Name`; the block definition name for block instances | The group's *own* name is never used. | Change: per the naming rule in 3.1. |
 | ObjectId [on, CommaSeparated] | Object GUID(s) | Used by live text fields in Rhino. | Keep |
 | Layer [on, MostCommon] | `doc.Layers[i].Name` | Short name only, so nested layers with the same name are ambiguous. | Keep. Decide: full path (`Parent::Child`)? |
 | Material [on, MostCommon] | `rObj.RenderMaterial?.Name`, else "None" | The sort uses `GetRenderMaterial(true)` but the column uses `RenderMaterial`, which can disagree for by-layer materials. Unverified. | Keep. Use one lookup for both. |
@@ -229,9 +244,9 @@ The template has two tables, **Parts Inventory** (small rows) and **Parts Finish
 
 ## 5. Plan
 
-1. **Crashes and dead options:** B1, B2, B3, B15, B18. Confirm RespectGroups, Projection and Isolate change the output.
+1. **Crashes and dead options:** B1, B2, B3, B15, B18. Confirm Projection and Isolate change the output. Done in 1.1, awaiting the manual check.
 2. **Correct numbers:** B6, B7, B9, B10, B11, B12, B13. Check DimX/Y/Z and Area against hand measurements on the test model plus one real job.
-3. **Correct rows:** B4, B14, material in the quantity key (3.2), group name for Name (3.3, if agreed).
+3. **Correct rows:** the part rule and List mode (3.1), B4, B14, material in the quantity key (3.2).
 4. **Built-in template (3.11):** embed the template, auto-add it, scale it to units, and replace `_Layout` with `AddPageView`. Done when the command runs on a blank default file.
 5. **Dialog (3.12):** options, empty-page preview, OK and Cancel. Remove the command-line options and the block pickers.
 6. **Cleanup:** dead `groupHandling`, margins, `pageAttributesDict`, the block-precondition help text.
@@ -274,7 +289,7 @@ Each step in section 5 is tested at the levels that apply. Every step bumps `<Ve
 
 | Step | Build | Automated | Manual |
 |---|---|---|---|
-| 1. Crashes and dead options | ✓ | – | RespectGroups, Projection and Isolate each change the layout. Parts with no material don't crash. Escape, then run again. |
+| 1. Crashes and dead options | ✓ | – | Projection and Isolate each change the layout. Parts with no material don't crash. Escape, then run again. |
 | 2. Correct numbers | ✓ | ✓ main gate | Spot-check rows on one real job |
 | 3. Correct rows | ✓ | ✓ names, sort order, quantities | Read through the table on the test model |
 | 4. Built-in template | ✓ | ✓ blocks added to an empty inch doc and an empty mm doc | File → New (default template), run the command, get 11×17 pages |
@@ -288,7 +303,7 @@ Each step in section 5 is tested at the levels that apply. Every step bumps `<Ve
 
 ## 8. Open questions
 
-1. Name for a grouped row: the group's own name when it has one? (3.3)
+1. Hidden copies of block components for thumbnails in Components mode: acceptable? (3.1)
 2. Does layer belong in the "identical part" key? (3.2)
 3. Layer column: short name or full path? (3.3)
 4. Dimensions: sorted L × W × T, or X/Y/Z as measured? (3.5)
@@ -297,4 +312,4 @@ Each step in section 5 is tested at the levels that apply. Every step bumps `<Ve
 7. Which shared folder hosts the `.yak` package? (6)
 8. Test model and real job for testing? (7)
 
-Resolved 2026-10-07: template source is `2-7 Standard.3dm` (3.11); all layouts are 11×17 portrait, and printing on Letter is left to the print dialog; the preview shows header text and grid lines only, with no part data (3.12).
+Resolved 2026-10-07: what counts as a part, the Assemblies/Components modes, and naming (3.1); template source is `2-7 Standard.3dm` (3.11); all layouts are 11×17 portrait, and printing on Letter is left to the print dialog; the preview shows header text and grid lines only, with no part data (3.12).
