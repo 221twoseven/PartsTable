@@ -67,7 +67,7 @@ Steps 2, 4, 5 and 6 stay. Step 1 goes: the plug-in supplies its own blocks (3.11
 
 **Measuring:** size, area, layer and material come from the component's solid, measured where it sits in the model (block transforms applied, B9). Open surfaces (vinyl) are drawn in the thumbnail but don't add to area or change the material.
 
-**Thumbnails:** a component inside a block isn't its own object in the file, so a detail can't isolate it. The plug-in places a copy of each such component on a hidden `PartsTable` layer, visible only in that row's detail, and deletes the copies with the layout pages. **Decide:** is adding hidden copies to the file acceptable?
+**Thumbnails:** rendered as pictures, with no copies left in the model (3.9).
 
 **To verify:** that "last entry of `GetGroupList()`" is the outermost group on a model with nested groups, and that group membership is kept for objects inside block definitions.
 
@@ -163,7 +163,20 @@ These are the user-text keys the row block's text fields read. Keys stay as they
 
 **Today** ([L1082–1135](PartsTable/PartsTableCommand.cs#L1082)): one detail viewport per `$DETAIL` rectangle in the row block. The view is chosen by name suffix (`_Top`, `_SW`…) and otherwise cycles SW, NE, SE, NW, Top, Front, Right, Bottom, Back, Left. Options: parallel or perspective (50 mm lens), "Isolate" (hide everything else in that detail), and any installed display mode (default "Shaded").
 
-**Proposal:** Keep as is. Rhino renders our display modes natively here, which is exactly what the standalone spike couldn't do reliably. Check that Projection and Isolate actually take effect once B1 is fixed.
+**Issues:** isolation runs `_Invert _HideInDetail` ([L1142](PartsTable/PartsTableCommand.cs#L1142)), so every model object gets a hide flag for every other row's detail. The flags are invisible, stored on the model objects, outlive the layout, and the select-everything step is slow on large files. A component inside a block (3.1) can't be isolated in a detail at all.
+
+**Decided 2026-10-07: picture thumbnails, zero artifacts.** The command adds nothing to model space and changes no model object. The only things it adds are the layout pages, their row blocks, and images.
+- For each row, the part is rendered on its own to a bitmap (`ViewCapture` from a temporary view) in the chosen display mode. Components inside blocks are rendered from a temporary copy that exists only during the command.
+- The bitmap is placed on the layout page as a picture, filling the row's image area. No detail viewports.
+- Images are snapshots. If the model changes, re-run the command.
+- File size grows by roughly 50–200 KB per image.
+- **Risk:** the spike's capture crashes happened outside a running Rhino. Inside Rhino, `ViewCapture` is routine, but it gets proved first on 3 parts (one a component inside a block) before the rest is built on it.
+
+**Proposal: up to 4 views per row.** All views share the display mode.
+- The dialog picks 1–4 views in order from Top, Front, Right, Bottom, Back, Left, SW, SE, NE and NW.
+- The row's `$DETAIL` rectangles together form its image area, and the views tile it as a strip.
+- **Space:** Inventory's image area is 1 × 0.75", so 4 views would be 0.25" wide each, too small. Finishing's is 2.75 × 1.375". **Decide:** widen the Inventory image area in the template, or cap Inventory at 2 views?
+- **Proposal: part-relative views by default.** "Top" looks straight at the part's main face (the plane found for dimensions, 3.5), and Front and Side are square to its length and width. World-based views show vertical panels edge-on. **Decide:** part-relative or world views?
 
 ### 3.10 Settings and UI
 
@@ -246,7 +259,7 @@ The template has two tables, **Parts Inventory** (small rows) and **Parts Finish
 
 1. **Crashes and dead options:** B1, B2, B3, B15, B18. Confirm Projection and Isolate change the output. Done in 1.1, awaiting the manual check.
 2. **Correct numbers:** B6, B7, B9, B10, B11, B12, B13. Check DimX/Y/Z and Area against hand measurements on the test model plus one real job.
-3. **Correct rows:** the part rule and List mode (3.1), B4, B14, material in the quantity key (3.2).
+3. **Thumbnail proof, then correct rows:** render 3 parts to pictures on a layout (3.9); then the part rule and List mode (3.1), B4, B14, material in the quantity key (3.2).
 4. **Built-in template (3.11):** embed the template, auto-add it, scale it to units, and replace `_Layout` with `AddPageView`. Done when the command runs on a blank default file.
 5. **Dialog (3.12):** options, empty-page preview, OK and Cancel. Remove the command-line options and the block pickers.
 6. **Cleanup:** dead `groupHandling`, margins, `pageAttributesDict`, the block-precondition help text.
@@ -303,7 +316,7 @@ Each step in section 5 is tested at the levels that apply. Every step bumps `<Ve
 
 ## 8. Open questions
 
-1. Hidden copies of block components for thumbnails in Components mode: acceptable? (3.1)
+1. Views per row: widen the Inventory image area, or cap Inventory at 2 views? Part-relative or world views? (3.9)
 2. Does layer belong in the "identical part" key? (3.2)
 3. Layer column: short name or full path? (3.3)
 4. Dimensions: sorted L × W × T, or X/Y/Z as measured? (3.5)
@@ -312,4 +325,4 @@ Each step in section 5 is tested at the levels that apply. Every step bumps `<Ve
 7. Which shared folder hosts the `.yak` package? (6)
 8. Test model and real job for testing? (7)
 
-Resolved 2026-10-07: what counts as a part, the Assemblies/Components modes, and naming (3.1); template source is `2-7 Standard.3dm` (3.11); all layouts are 11×17 portrait, and printing on Letter is left to the print dialog; the preview shows header text and grid lines only, with no part data (3.12).
+Resolved 2026-10-07: picture thumbnails with zero model-space artifacts (3.9); what counts as a part, the Assemblies/Components modes, and naming (3.1); template source is `2-7 Standard.3dm` (3.11); all layouts are 11×17 portrait, and printing on Letter is left to the print dialog; the preview shows header text and grid lines only, with no part data (3.12).
