@@ -37,7 +37,7 @@ The command opens **one floating dialog** with every option and a preview. OK cr
 5. **Layout output:** runs `_Layout`, places a "page block" and then one "row block" per row. It writes values as user text on each row block, which the block's text fields display. It creates detail viewports inside the row block's `$DETAIL` rectangles, zooms each one to the row's objects and hides everything else, and adds new layout pages as rows overflow.
 6. **Settings** persist between runs through the plug-in's settings.
 
-Steps 2, 4, 5 and 6 stay. Step 1 goes: the plug-in supplies its own blocks (3.11). Step 3 moves into a dialog (3.12). In step 5, the interactive `_Layout` prompt ([L801](PartsTable/PartsTableCommand.cs#L801)) is replaced by `doc.Views.AddPageView` with the paper size picked in the dialog.
+Steps 2, 4, 5 and 6 stay. Step 1 goes: the plug-in supplies its own blocks (3.11). Step 3 moves into a dialog (3.12). In step 5, the interactive `_Layout` prompt ([L801](PartsTable/PartsTableCommand.cs#L801)) is replaced by `doc.Views.AddPageView` at a fixed 11×17 portrait.
 
 ---
 
@@ -173,9 +173,7 @@ Also in the file, and not part of the template: `TITLEBLOCK` (the office title b
 
 The row fields use the keys Name, DimUnits, DimX, Layer, Area, Quantity, Finish, Assembly and Notes.
 
-**Page sizes:** 11×17 portrait and 8.5×11 (Letter) portrait. **There are no Letter blocks.** With the same 0.5" margins, a Letter page has a 7.5 × 10 drawing area, which is narrower than the 10"-wide Inventory row. Options (3.13):
-- **(a)** Draw a Letter page block (header plus a `$BODY` region), and have the plug-in scale the existing rows to fit the body's width (Inventory at 75%: rows 7.5 × 0.56, 16 per page). One new block. Text gets smaller.
-- **(b)** Draw a full set of Letter page and row blocks at full text size. Four new blocks.
+**Page size:** every layout is 11×17 (Tabloid/Ledger) portrait, the size the blocks are drawn for. There is no paper-size option. Printing on Letter is done by scaling in Rhino's print dialog, not by the plug-in (decided 2026-10-07).
 
 **New:**
 - The PartsTable blocks are exported from `2-7 Standard.3dm` into a small template file (`PartsTable/EmbeddedResources/PartsTableTemplate.3dm`, blocks only, not the full 5.7 MB office template). That file is embedded in the plug-in as a resource. Re-export it whenever the blocks change.
@@ -190,17 +188,15 @@ The row fields use the keys Name, DimUnits, DimX, Layer, Area, Quantity, Finish,
 **Today:** options are command-line toggles plus checkbox dialogs.
 
 **New:** after selection, the command opens a floating Eto dialog (Eto ships with RhinoCommon). It holds:
-- **Options:** table type (if both tables are kept, see 3.13), paper size (11×17 or 8.5×11, both portrait, replacing the `_Layout` prompt), display mode, projection, isolate, sorting, respect groups, and visible columns.
-- **Preview:** the empty page as it will print: the page block's header text and the row grid lines (page block plus empty row blocks, filled to as many rows as fit). It's drawn from the template's curves and text, scaled to fit, and redraws when the paper size or table type changes. **No part data and no thumbnails in the preview** (decided 2026-10-07), so it doesn't wait on extraction.
+- **Options:** table type (if both tables are kept, see 3.13), display mode, projection, isolate, sorting, respect groups, and visible columns.
+- **Preview:** the empty page as it will print: the page block's header text and the row grid lines (page block plus empty row blocks, filled to as many rows as fit). It's drawn from the template's curves and text, scaled to fit, and redraws when the table type changes. **No part data and no thumbnails in the preview** (decided 2026-10-07), so it doesn't wait on extraction.
 - **OK** runs the extraction and creates the layout pages in one undo record, so a single Undo removes them. **Cancel** changes nothing.
 
-### 3.13 Table types and paper sizes (new)
+### 3.13 Table types (new)
 
-The template has two tables, **Parts Inventory** (small rows) and **Parts Finishing** (two columns, large rows), both 11×17 only.
+The template has two tables, **Parts Inventory** (small rows) and **Parts Finishing** (two columns, large rows), both 11×17.
 
-**Decide:**
-- Does v1 ship both tables, or only Parts Inventory?
-- Letter: option (a) scaled rows or (b) a full set of Letter blocks (3.11)? Either way, the new blocks are best drawn in `2-7 Standard.3dm` by someone who knows the office standard, using the same field keys and `$DETAIL`/`$BODY` names. Then they're exported with the rest.
+**Decide:** does v1 ship both tables, or only Parts Inventory?
 
 ---
 
@@ -255,7 +251,5 @@ Each step is a separate commit, so a regression can be reverted on its own.
 4. Dimensions: sorted L × W × T, or X/Y/Z as measured? (3.5)
 5. Is a nested-group test model available to verify 3.1?
 6. Ship both Parts Inventory and Parts Finishing, or Inventory only? (3.13)
-7. Letter: scale the 11×17 rows into a new Letter page block, or draw a full set of Letter blocks? Who draws them? (3.11, 3.13)
-8. Default paper size when the dialog first opens: 11×17? (3.12)
 
-Resolved 2026-10-07: template source is `2-7 Standard.3dm` (3.11); pages are 11×17 and 8.5×11 portrait; the preview shows header text and grid lines only, with no part data (3.12).
+Resolved 2026-10-07: template source is `2-7 Standard.3dm` (3.11); all layouts are 11×17 portrait, and printing on Letter is left to the print dialog; the preview shows header text and grid lines only, with no part data (3.12).
