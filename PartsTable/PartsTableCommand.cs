@@ -103,10 +103,11 @@ public class CreatePartsTableCommand : Rhino.Commands.Command
             Tuple.Create("SE", new Vector3d(-1, 1, -1)),
             Tuple.Create("NW", new Vector3d(1, -1, -1)),
             Tuple.Create("Top", new Vector3d(0, 0, -1)),
-            Tuple.Create("Front", new Vector3d(0, -1, 0)),
+            // Camera directions (where the camera looks), matching Rhino's standard views
+            Tuple.Create("Front", new Vector3d(0, 1, 0)),
             Tuple.Create("Right", new Vector3d(-1, 0, 0)),
             Tuple.Create("Bottom", new Vector3d(0, 0, 1)),
-            Tuple.Create("Back", new Vector3d(0, 1, 0)),
+            Tuple.Create("Back", new Vector3d(0, -1, 0)),
             Tuple.Create("Left", new Vector3d(1, 0, 0))
         };
 
@@ -1098,12 +1099,14 @@ public class CreatePartsTableCommand : Rhino.Commands.Command
             {
                 var view = views[i % views.Count];
                 string detailCurveName = detailPt0[i].Item1;
-                foreach (var v in views)
+                // "$DETAIL1_Top" -> "Top". Exact match, any case; otherwise keep the cycled view.
+                int suffixStart = detailCurveName.LastIndexOf('_');
+                if (suffixStart >= 0)
                 {
-                    if (detailCurveName.Contains(v.Item1))
-                    {
-                        view = v;
-                    }
+                    string suffix = detailCurveName.Substring(suffixStart + 1);
+                    var match = views.FirstOrDefault(v => string.Equals(v.Item1, suffix, StringComparison.OrdinalIgnoreCase));
+                    if (match != null)
+                        view = match;
                 }
                 var pt0 = detailPt0[i].Item2;
                 var pt1 = detailPt1[i].Item2;
@@ -1125,7 +1128,14 @@ public class CreatePartsTableCommand : Rhino.Commands.Command
                 else
                 {
                     RhinoViewport detailViewport = detail.Viewport;
-                    detailViewport.SetCameraDirection(view.Item2, false);
+                    // World Z is up on screen, as in Rhino's own views. Top and Bottom look along Z, so world Y is up there.
+                    Vector3d direction = view.Item2;
+                    direction.Unitize();
+                    Vector3d up = direction.IsParallelTo(Vector3d.ZAxis) != 0 ? Vector3d.YAxis : Vector3d.ZAxis;
+                    up -= (up * direction) * direction;
+                    up.Unitize();
+                    detailViewport.SetCameraDirection(direction, false);
+                    detailViewport.CameraUp = up;
                     if (perspectiveProjection)
                     {
                         detailViewport.ChangeToPerspectiveProjection(true, 50);

@@ -252,6 +252,9 @@ The template has two tables, **Parts Inventory** (small rows) and **Parts Finish
 | B16 | [L308](PartsTable/PartsTableCommand.cs#L308) | Margin settings are loaded and never used. | P3 |
 | B17 | [L767](PartsTable/PartsTableCommand.cs#L767) | Whether dimensions are computed reads a hard-coded dictionary, not the user's choices. | P2 |
 | B18 | [L48](PartsTable/PartsTableCommand.cs#L48) | Escape handler isn't unsubscribed on early returns, so it leaks across runs. | P1 |
+| B19 | [L94](PartsTable/PartsTableCommand.cs#L94) | Front and Back camera directions swapped: a `_Front` detail showed the back. | Fixed in 1.2 |
+| B20 | [L1128](PartsTable/PartsTableCommand.cs#L1128) | Camera up never set; details start as Top (up = world Y), so isometric views could be rolled and Front/Back/Left/Right had undefined roll. Now world Z is up (world Y for Top/Bottom). | Fixed in 1.2 |
+| B21 | [L1101](PartsTable/PartsTableCommand.cs#L1101) | View suffix matched by case-sensitive substring, last match wins. Now the text after the last `_` must equal a view name, any case. | Fixed in 1.2 |
 
 ---
 
