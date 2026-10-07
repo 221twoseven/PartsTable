@@ -253,7 +253,7 @@ Each step is a separate commit, so a regression can be reverted on its own.
 3. Press **F5**. Visual Studio builds the plug-in and starts Rhino 8, which loads the debug build from `bin/Debug` (through the `RHINO_PACKAGE_DIRS` environment variable). Nothing is installed. Close Rhino to stop debugging.
 4. In Rhino, open a model, type `PartsTable`, and press Enter.
 
-VS Code users get the same thing from `.vscode/launch.json`. The repo is on a network share (`Z:`), and builds there are slow and can hit locked files. A local clone is better for daily work.
+**Developer, in VS Code:** File → Open Folder → the inner `PartsTable/` folder (it holds `.vscode/`). Install the C# extension (`ms-dotnettools.csharp`). In Run and Debug, pick **Rhino 8 - netcore** and press F5. Same result as above. The repo is on a network share (`Z:`), and builds there are slow and can hit locked files. A local clone is better for daily work.
 
 **PM, day to day:** in Rhino, type `PartsTable` and press Enter. A toolbar button can be added later.
 
