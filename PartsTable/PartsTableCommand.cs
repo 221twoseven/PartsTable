@@ -46,7 +46,19 @@ public class CreatePartsTableCommand : Rhino.Commands.Command
     {
         m_escape_key_pressed = false;
         RhinoApp.EscapeKeyPressed += RhinoApp_EscapeKeyPressed;
+        try
+        {
+            return RunPartsTable(doc);
+        }
+        finally
+        {
+            // Unsubscribe on every exit path, including early returns and exceptions
+            RhinoApp.EscapeKeyPressed -= RhinoApp_EscapeKeyPressed;
+        }
+    }
 
+    Result RunPartsTable(RhinoDoc doc)
+    {
         string pageBodyName = "$BODY";
         string rowDetailName = "$DETAIL";
         string helpMessage =
@@ -219,7 +231,7 @@ public class CreatePartsTableCommand : Rhino.Commands.Command
 
         string HandleGroup(int groupHandlingMode, List<string> stringGroup)
         {
-            if (stringGroup == null | stringGroup.Count == 0)
+            if (stringGroup == null || stringGroup.Count == 0)
             {
                 return null;
             }
@@ -253,16 +265,17 @@ public class CreatePartsTableCommand : Rhino.Commands.Command
             {
                 KeyValuePair<string, string>[] attributesKVP = this.Settings.GetStringDictionary(key);
 
-                if (attributesKVP != null || attributesKVP.Length != 0)
+                if (attributesKVP != null)
                 {
                     foreach (var kvp in attributesKVP)
                     {
-                        string[] splitString = kvp.Value.Split(',');
-                        if (splitString.Length == 2)
+                        // Skip saved entries that are malformed or no longer exist
+                        string[] splitString = kvp.Value?.Split(',');
+                        if (splitString != null && splitString.Length == 2
+                            && dict.TryGetValue(kvp.Key, out var oldAttributes)
+                            && bool.TryParse(splitString[0], out bool enabled)
+                            && int.TryParse(splitString[1], out int index))
                         {
-                            bool enabled = Boolean.Parse(splitString[0]);
-                            int index = int.Parse(splitString[1]);
-                            var oldAttributes = dict[kvp.Key];
                             dict[kvp.Key] = Tuple.Create(enabled, oldAttributes.Item2, oldAttributes.Item3, index);
                         }
                     }
@@ -393,12 +406,12 @@ public class CreatePartsTableCommand : Rhino.Commands.Command
                 }
                 else if (optionIndex == projectionOptionIndex)
                 {
-                    perspectiveProjection = getOption.Option().CurrentToggleValue.Value;
+                    perspectiveProjection = projectionToggle.CurrentValue;
                     this.Settings.SetBool(perspectiveProjectionKey, perspectiveProjection); // Saving projectionMode to persistent settings
                 }
                 else if (optionIndex == isolateOptionIndex)
                 {
-                    isolate = getOption.Option().CurrentToggleValue.Value;
+                    isolate = isolationToggle.CurrentValue;
                     this.Settings.SetBool(isolateKey, isolate); // Saving isolate to persistent settings
                 }
                 else if (optionIndex == sortingModeOptionIndex)
@@ -408,7 +421,7 @@ public class CreatePartsTableCommand : Rhino.Commands.Command
                 }
                 else if (optionIndex == respectGroupsOptionIndex)
                 {
-                    respectGroups = getOption.Option().CurrentToggleValue.Value;
+                    respectGroups = respectGroupsToggle.CurrentValue;
                     this.Settings.SetBool(respectGroupsKey, respectGroups); // Saving respectGroups to persistent settings
                     getOption.ClearCommandOptions();
                     AddOptions();
@@ -619,6 +632,9 @@ public class CreatePartsTableCommand : Rhino.Commands.Command
             }
         }
 
+        int groupedCount = selected.Count(o => o.Object()?.GroupCount > 0);
+        RhinoApp.WriteLine($"{EnglishName}: {selectedCount} objects selected, {groupedCount} in groups, RespectGroups={(respectGroups ? "Yes" : "No")}, {rhinoObjects.Count} rows before merging identical parts.");
+
 
 
         // -------------------------------------------------------
@@ -740,9 +756,7 @@ public class CreatePartsTableCommand : Rhino.Commands.Command
             RhinoObject r0 = rObjs[0];
 
             string layerName = doc.Layers[r0.Attributes.LayerIndex].Name;
-            string materialName = r0.GetRenderMaterial(true) != null
-                ? r0.GetRenderMaterial(true).Name
-                : r0.RenderMaterial.Name;
+            string materialName = r0.GetRenderMaterial(true)?.Name ?? r0.RenderMaterial?.Name ?? "None";
 
             string sortingKey = mostCommonName + "_" + layerName + "_" + objectIndex;
 
@@ -1141,8 +1155,6 @@ public class CreatePartsTableCommand : Rhino.Commands.Command
             j++;
         }
         doc.Views.Redraw();
-
-        RhinoApp.EscapeKeyPressed -= RhinoApp_EscapeKeyPressed;
 
         return Result.Success;
     }
