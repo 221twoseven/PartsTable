@@ -15,10 +15,14 @@ The plug-in already does the job: it reads the selected parts, merges identical 
 
 Success means a PM or drafter can run `PartsTable` on a real model and get a table with correct rows, quantities, dimensions, areas and thumbnails, without crashes, and without having to fix values by hand.
 
+**It must work the first time on a blank Rhino file** (the default new-file template), with no block definitions or layout pages added beforehand. The page and row blocks are still the template for the table, but the plug-in ships them and adds them itself. The user never picks, imports or edits a block (3.11).
+
+The command opens **one floating dialog** with every option and a preview. OK creates the layout pages, ready to print (3.12).
+
 **Out of scope:**
 - **The standalone app.** Decided 2026-10-07: not viable. It's underdefined, and it would mean weeks of work rebuilding what Rhino already gives us (file loading, display-mode rendering, layouts) before anything is usable. The Rhino.Inside thumbnail spike (`spike/`, untracked) had unresolved capture crashes. It is shelved, not to be resumed without a new decision.
-- New output formats or new UI. Any additions wait until the fixes in section 5 have shipped.
-- Changing the row/page block contract (the user-text keys the blocks' text fields read). Existing blocks must keep working.
+- **User-supplied blocks.** The PageBlock/RowBlock pickers go away. Changing the table's look means editing the built-in template and rebuilding the plug-in.
+- New output formats (Excel, CSV). Revisit after the plan in section 5 has shipped.
 
 ---
 
@@ -33,7 +37,7 @@ Success means a PM or drafter can run `PartsTable` on a real model and get a tab
 5. **Layout output:** runs `_Layout`, places a "page block" and then one "row block" per row. It writes values as user text on each row block, which the block's text fields display. It creates detail viewports inside the row block's `$DETAIL` rectangles, zooms each one to the row's objects and hides everything else, and adds new layout pages as rows overflow.
 6. **Settings** persist between runs through the plug-in's settings.
 
-All of this stays. The layout and block machinery is the delivery mechanism, not something to replace.
+Steps 2, 4, 5 and 6 stay. Step 1 goes: the plug-in supplies its own blocks (3.11). Step 3 moves into a dialog (3.12). In step 5, the interactive `_Layout` prompt ([L801](PartsTable/PartsTableCommand.cs#L801)) is replaced by `doc.Views.AddPageView` with the paper size picked in the dialog.
 
 ---
 
@@ -65,7 +69,7 @@ All of this stays. The layout and block machinery is the delivery mechanism, not
 
 ### 3.3 Columns (row block user text)
 
-These are the user-text keys the row block's text fields read. Keys stay as they are so existing blocks keep working. Defaults in brackets are whether the column is on by default and, for multi-object rows, the default merge mode.
+These are the user-text keys the row block's text fields read. Keys stay as they are, so the existing blocks can become the built-in template (3.11) without being redrawn. Defaults in brackets are whether the column is on by default and, for multi-object rows, the default merge mode.
 
 | Column | Source today | Notes | Proposal |
 |---|---|---|---|
@@ -150,7 +154,30 @@ These are the user-text keys the row block's text fields read. Keys stay as they
 
 **Today:** settings persist in Rhino's plug-in settings. Margins are loaded but never used (B16). A hard-coded `rowAttributesDict` decides whether dimensions are computed, ignoring the user's checkbox choices (B17). `pageAttributesDict` is unused.
 
-**Proposal:** Keep the command-line UI and plug-in settings. Fix B2 and B17. Delete the unused margin settings and `pageAttributesDict`.
+**Proposal:** Keep the plug-in settings so the dialog opens with the last-used options. Replace the command-line options with the dialog (3.12). Fix B2 and B17. Delete the unused margin settings and `pageAttributesDict`.
+
+### 3.11 Built-in template blocks (new)
+
+**Today:** the command refuses to run without a block definition in the file, and the user has to pick a page block and a row block from a list.
+
+**New:**
+- The page and row blocks live in a template `.3dm` embedded in the plug-in as a resource.
+- When the command runs, it checks for its blocks by fixed names (e.g. `PartsTable Page`, `PartsTable Row`). If they're missing, it reads the template with `File3dm` and adds the definitions with `doc.InstanceDefinitions.Add`. No `_Insert` and no prompts.
+- **Units:** the template is drawn in one unit system. Its geometry is scaled to the document's page units on import, so the table comes out the right size in a millimetre file and an inch file alike.
+- **Versioning:** a version number is stored on the definition. If the file holds an older version, the definition is replaced, so template changes reach files where the plug-in has already run.
+- The template stays flat (no nested blocks) and keeps the `$DETAIL` rectangles and user-text fields described in 2 and 3.3.
+- Rhino can't hide block definitions from the Block Manager. They'll be listed there under clear names, but the user never has to touch them.
+
+### 3.12 Dialog (new)
+
+**Today:** options are command-line toggles plus checkbox dialogs.
+
+**New:** after selection, the command opens a floating Eto dialog (Eto ships with RhinoCommon). It holds:
+- **Options:** display mode, projection, isolate, sorting, respect groups, visible columns, and paper size and orientation (this replaces the `_Layout` prompt).
+- **Preview:** a grid of the rows exactly as they'll be written (name, quantity, dimensions, area, and so on), updated live as options change. This also makes wrong numbers visible before anything is placed.
+- **OK** creates the layout pages in one undo record, so a single Undo removes them. **Cancel** changes nothing.
+
+A full visual preview of the page (thumbnails included) inside the dialog is not planned. Building the real layout and undoing it does the same job for much less work. **Decide:** is the row grid enough?
 
 ---
 
@@ -186,8 +213,12 @@ These are the user-text keys the row block's text fields read. Keys stay as they
 1. **Crashes and dead options:** B1, B2, B3, B15, B18. Confirm RespectGroups, Projection and Isolate change the output.
 2. **Correct numbers:** B6, B7, B9, B10, B11, B12, B13. Check DimX/Y/Z and Area against hand measurements on the test model plus one real job.
 3. **Correct rows:** B4, B14, material in the quantity key (3.2), group name for Name (3.3, if agreed).
-4. **Cleanup:** dead `groupHandling`, margins, `pageAttributesDict`.
-5. **Hand off** a build to one PM. Fix what they hit before taking on any P2.
+4. **Built-in template (3.11):** embed the template, auto-add it, scale it to units, and replace `_Layout` with `AddPageView`. Done when the command runs on a blank default file.
+5. **Dialog (3.12):** options, row preview grid, OK and Cancel. Remove the command-line options and the block pickers.
+6. **Cleanup:** dead `groupHandling`, margins, `pageAttributesDict`, the block-precondition help text.
+7. **Hand off** a build to one PM. Fix what they hit before taking on any P2.
+
+Steps 1–3 come first because the dialog's preview shows the extraction's output, so it has to be right. If time runs short, 4 matters more than 5: the command-line UI works, but failing on a blank file doesn't.
 
 Each step is a separate commit, so a regression can be reverted on its own.
 
@@ -200,3 +231,6 @@ Each step is a separate commit, so a regression can be reverted on its own.
 3. Layer column: short name or full path? (3.3)
 4. Dimensions: sorted L × W × T, or X/Y/Z as measured? (3.5)
 5. Is a nested-group test model available to verify 3.1?
+6. Which existing page and row blocks become the built-in template? Send the `.3dm` that holds them. (3.11)
+7. Default paper size and orientation for a blank file? (3.12)
+8. Dialog preview: is the row grid enough, or is a full-page preview required? (3.12)
