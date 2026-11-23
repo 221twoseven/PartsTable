@@ -291,7 +291,7 @@ Agreed in discussion on 2026-11-04. `PartsTable` ships first (5). These commands
 - `GetMostCommonItem` and the merge modes (3.4). B3, B4.
 - From `RunCommand`: filling the page and row blocks, writing user text, and paginating (2, step 5); creating the detail views, with the B19–B21 view fixes (3.9). Isolation is rewritten (3.9).
 
-**Kept unchanged:** the plug-in's ID (`PartsTablePlugin.cs`) and the command name `PartsTable`, so the new build replaces the old one in Rhino; the office blocks and their user-text keys (3.3, 3.11).
+**Kept unchanged:** the plug-in's ID (the `Guid` in `Properties/AssemblyInfo.cs`) and the command name `PartsTable`, so the new build replaces the old one in Rhino; the office blocks and their user-text keys (3.3, 3.11).
 
 **Not ported:** the command-line options, `AttributesDialog.cs` and the settings code. B1, B2, B16, B17 and B18 go with them.
 
