@@ -3,7 +3,7 @@
 Status: revised 2026-11-23: command suite and Excel export (3.14); handed off (`README.md`). 2026-11-04: rebuild instead of fixing in place (1, 5); detail views stay (3.9). Earlier: 2026-10-07, and the 2026-10-06 draft, which proposed a standalone app.
 Source reviewed: all of `PartsTable/PartsTableCommand.cs` (1,498 lines), `AttributesDialog.cs`, `PartsTablePlugin.cs` and `PartsTable.csproj`. Line links (L…) point into that file, which stays until step 5 of the plan (5). After that, see commit `ec561b9`.
 
-**How to mark this up:** each feature ends with a **Proposal** (Keep / Change / Drop / Decide). **Keep** means keep the behaviour; the code is rebuilt either way. Write your answer inline, e.g. `→ Robert: keep, but …`.
+**How to mark this up:** each feature ends with a **Proposal** (Keep / Change / Drop / Decide). **Keep** means keep the behaviour; the code is rebuilt either way. Write your answer inline, e.g. `→ <your name>: keep, but …`.
 
 ---
 
