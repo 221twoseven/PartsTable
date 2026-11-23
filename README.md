@@ -15,9 +15,8 @@ A Rhino 8 plug-in that turns the selected parts of a model into a parts table on
 ## Start here
 
 1. Read SPEC.md sections 1 and 5 (the goal and the plan), then section 3 for the detail behind each step.
-2. Install Rhino 8 (Windows), the .NET 8 SDK, and Visual Studio 2022 or VS Code with the C# extension.
-3. Clone this repo to a local drive, then build and run as described in SPEC section 6. F5 starts Rhino 8 with the debug build loaded.
-4. Before handing a build to anyone, work through [tests/CHECKLIST.md](tests/CHECKLIST.md) in Rhino.
+2. Follow [SETUP.md](SETUP.md) to install the tools, connect GitHub, and build and run the plug-in. It also covers Claude Code with Rhino MCP, and what has to stay in sync with GitHub.
+3. Before handing a build to anyone, work through [tests/CHECKLIST.md](tests/CHECKLIST.md) in Rhino.
 
 ## Not in the repo
 
