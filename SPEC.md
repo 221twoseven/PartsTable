@@ -1,17 +1,17 @@
 # PartsTable: functionality spec
 
-Status: revised 2026-10-07. Supersedes the 2026-10-06 draft, which proposed a standalone app.
-Source reviewed: all of `PartsTable/PartsTableCommand.cs` (1,498 lines), `AttributesDialog.cs`, `PartsTablePlugin.cs` and `PartsTable.csproj`.
+Status: revised 2026-11-04: rebuild instead of fixing in place (1, 5); detail views stay (3.9). Earlier: 2026-10-07, and the 2026-10-06 draft, which proposed a standalone app.
+Source reviewed: all of `PartsTable/PartsTableCommand.cs` (1,498 lines), `AttributesDialog.cs`, `PartsTablePlugin.cs` and `PartsTable.csproj`. Line links (L…) point into that file, which stays until step 5 of the plan (5). After that, see commit `ec561b9`.
 
-**How to mark this up:** each feature ends with a **Proposal** (Keep / Change / Drop / Decide). Write your answer inline, e.g. `→ Robert: keep, but …`.
+**How to mark this up:** each feature ends with a **Proposal** (Keep / Change / Drop / Decide). **Keep** means keep the behaviour; the code is rebuilt either way. Write your answer inline, e.g. `→ Robert: keep, but …`.
 
 ---
 
 ## 1. Goal
 
-**Make the existing Rhino plug-in reliable enough to use on real jobs, within days.**
+**Rebuild the Rhino plug-in so it's reliable enough to use on real jobs.**
 
-The plug-in already does the job: it reads the selected parts, merges identical parts into a quantity, and fills a parts table on a layout page using our own page and row blocks, with a detail-viewport thumbnail per row rendered in any of our display modes. What's wrong with it is bugs, not architecture. We fix those in place.
+The current plug-in (1.2) shows the job can be done: it reads the selected parts, merges identical parts into a quantity, and fills a parts table on a layout page using our own page and row blocks, with a detail-viewport thumbnail per row rendered in any of our display modes. But the decisions in section 3 replace most of its code, so it is rebuilt rather than fixed in place, porting the pieces that work (decided 2026-11-04, section 5).
 
 Success means a PM or drafter can run `PartsTable` on a real model and get a table with correct rows, quantities, dimensions, areas and thumbnails, without crashes, and without having to fix values by hand.
 
@@ -37,7 +37,7 @@ The command opens **one floating dialog** with every option and a preview. OK cr
 5. **Layout output:** runs `_Layout`, places a "page block" and then one "row block" per row. It writes values as user text on each row block, which the block's text fields display. It creates detail viewports inside the row block's `$DETAIL` rectangles, zooms each one to the row's objects and hides everything else, and adds new layout pages as rows overflow.
 6. **Settings** persist between runs through the plug-in's settings.
 
-Steps 2, 4, 5 and 6 stay. Step 1 goes: the plug-in supplies its own blocks (3.11). Step 3 moves into a dialog (3.12). In step 5, the interactive `_Layout` prompt ([L801](PartsTable/PartsTableCommand.cs#L801)) is replaced by `doc.Views.AddPageView` at a fixed 11×17 portrait.
+The rebuild keeps steps 2, 4, 5 and 6. Step 1 goes: the plug-in supplies its own blocks (3.11). Step 3 moves into a dialog (3.12). In step 5, the interactive `_Layout` prompt ([L801](PartsTable/PartsTableCommand.cs#L801)) is replaced by `doc.Views.AddPageView` at a fixed 11×17 portrait, and isolation is done without selecting everything (3.9).
 
 ---
 
@@ -67,7 +67,7 @@ Steps 2, 4, 5 and 6 stay. Step 1 goes: the plug-in supplies its own blocks (3.11
 
 **Measuring:** size, area, layer and material come from the component's solid, measured where it sits in the model (block transforms applied, B9). Open surfaces (vinyl) are drawn in the thumbnail but don't add to area or change the material.
 
-**Thumbnails:** rendered as pictures, with no copies left in the model (3.9).
+**Thumbnails:** detail views (3.9). A detail can't hide part of a block instance, so components inside blocks are a special case there.
 
 **To verify:** that "last entry of `GetGroupList()`" is the outermost group on a model with nested groups, and that group membership is kept for objects inside block definitions.
 
@@ -115,7 +115,7 @@ These are the user-text keys the row block's text fields read. Keys stay as they
 - CommaSeparated repeats duplicates.
 - A global `groupHandling` setting is loaded and saved but never used ([L148](PartsTable/PartsTableCommand.cs#L148)). The help text describes a "GroupHandling" command option that doesn't exist.
 
-**Proposal:** Keep the modes. Make Intersection word-based (common leading words, trimmed; fall back to the first name when nothing is shared). De-duplicate CommaSeparated. Delete the dead `groupHandling` setting and its help text.
+**Proposal:** Keep the modes. Make Intersection word-based (common leading words, trimmed; fall back to the first name when nothing is shared). De-duplicate CommaSeparated. The dead `groupHandling` setting and its help text aren't ported.
 
 ### 3.5 Dimensions (oriented bounding box)
 
@@ -127,7 +127,7 @@ These are the user-text keys the row block's text fields read. Keys stay as they
 
 **Issues:** B7–B12 in section 4. The worst is B7: for a simple box nothing is coplanar, so every score is 0 and **the first face wins by accident**. DimX/DimY order isn't normalized either.
 
-**Proposal:** Keep the algorithm and fix it in place:
+**Proposal:** Keep the algorithm, ported with these fixes:
 - Count each face's own area in its score (B7).
 - Transform block instance geometry before measuring (B9).
 - Fall back to the world-aligned box when there are no planar faces (B10).
@@ -165,24 +165,16 @@ These are the user-text keys the row block's text fields read. Keys stay as they
 
 **Issues:** isolation runs `_Invert _HideInDetail` ([L1142](PartsTable/PartsTableCommand.cs#L1142)), so every model object gets a hide flag for every other row's detail. The flags are invisible, stored on the model objects, outlive the layout, and the select-everything step is slow on large files. A component inside a block (3.1) can't be isolated in a detail at all.
 
-**Decided 2026-10-07: picture thumbnails, zero artifacts.** The command adds nothing to model space and changes no model object. The only things it adds are the layout pages, their row blocks, and images.
-- For each row, the part is rendered on its own to a bitmap (`ViewCapture` from a temporary view) in the chosen display mode. Components inside blocks are rendered from a temporary copy that exists only during the command.
-- The bitmap is placed on the layout page as a picture, filling the row's image area. No detail viewports.
-- Images are snapshots. If the model changes, re-run the command.
-- File size grows by roughly 50–200 KB per image.
-- **Risk:** the spike's capture crashes happened outside a running Rhino. Inside Rhino, `ViewCapture` is routine, but it gets proved first on 3 parts (one a component inside a block) before the rest is built on it.
-
-**Proposal: up to 4 views per row.** All views share the display mode.
-- The dialog picks 1–4 views in order from Top, Front, Right, Bottom, Back, Left, SW, SE, NE and NW.
-- The row's `$DETAIL` rectangles together form its image area, and the views tile it as a strip.
-- **Space:** Inventory's image area is 1 × 0.75", so 4 views would be 0.25" wide each, too small. Finishing's is 2.75 × 1.375". **Decide:** widen the Inventory image area in the template, or cap Inventory at 2 views?
-- **Proposal: part-relative views by default.** "Top" looks straight at the part's main face (the plane found for dimensions, 3.5), and Front and Side are square to its length and width. World-based views show vertical panels edge-on. **Decide:** part-relative or world views?
+**Decided 2026-11-04: detail views, as today.** This reverses the 2026-10-07 decision for pictures. A detail stays live: when the view of an odd-shaped part isn't good, the user double-clicks into the detail and adjusts it by hand. A picture can't be adjusted, and no automatic "best angle" works for every shape.
+- **Views:** one detail per `$DETAIL` rectangle in the row block, as today. Its view comes from the name suffix (`$DETAIL1_Top`), in world directions, else the cycle above. The template sets how many views a row has and which ones. The plug-in never picks an angle from the part's shape.
+- **Isolate** (on by default, as today) hides every other object in each detail. Rhino can only do that with a hide-in-detail flag on each object, so the flags stay; what changes is how they're set. The rebuild calls `ObjectAttributes.AddHideInDetailOverride` directly, one attribute change per object, instead of selecting everything and running `_Invert _HideInDetail` once per detail. Before adding flags, it removes any that point to details that no longer exist (`GetHideInDetailOverrides`), so re-runs don't pile them up. With Isolate off, no flags are added and neighbouring objects show in the details.
+- **Components inside blocks** (Components mode, 3.1): a detail can hide a whole block instance but not part of one. By default the detail shows the whole instance, zoomed to the component. **Decide:** good enough, or render just those rows as pictures?
 
 ### 3.10 Settings and UI
 
 **Today:** settings persist in Rhino's plug-in settings. Margins are loaded but never used (B16). A hard-coded `rowAttributesDict` decides whether dimensions are computed, ignoring the user's checkbox choices (B17). `pageAttributesDict` is unused.
 
-**Proposal:** Keep the plug-in settings so the dialog opens with the last-used options. Replace the command-line options with the dialog (3.12). Fix B2 and B17. Delete the unused margin settings and `pageAttributesDict`.
+**Proposal:** Keep the plug-in settings so the dialog opens with the last-used options. Options move to the dialog (3.12). The settings code is new, so B2, B16, B17 and the unused `pageAttributesDict` go with the old code.
 
 ### 3.11 Built-in template blocks (new)
 
@@ -216,7 +208,7 @@ The row fields use the keys Name, DimUnits, DimX, Layer, Area, Quantity, Finish,
 **Today:** options are command-line toggles plus checkbox dialogs.
 
 **New:** after selection, the command opens a floating Eto dialog (Eto ships with RhinoCommon). It holds:
-- **Options:** table type (if both tables are kept, see 3.13), display mode, projection, isolate, sorting, List mode (Assemblies or Components, 3.1), and visible columns.
+- **Options:** table type (if both tables are kept, see 3.13), display mode, projection, isolate (3.9), sorting, List mode (Assemblies or Components, 3.1), and visible columns.
 - **Preview:** the empty page as it will print: the page block's header text and the row grid lines (page block plus empty row blocks, filled to as many rows as fit). It's drawn from the template's curves and text, scaled to fit, and redraws when the table type changes. **No part data and no thumbnails in the preview** (decided 2026-10-07), so it doesn't wait on extraction.
 - **OK** runs the extraction and creates the layout pages in one undo record, so a single Undo removes them. **Cancel** changes nothing.
 
@@ -231,6 +223,8 @@ The template has two tables, **Parts Inventory** (small rows) and **Parts Finish
 ## 4. Bug list
 
 **Priority:** P1 = wrong output or crash, fix before handing it to anyone. P2 = fix if time allows. P3 = cleanup.
+
+**In the rebuild (5),** each bug is either fixed in the ported or rewritten code, or goes away with the code it's in: B1, B2, B16, B17 and B18 go with the old options and settings code. The B19–B21 fixes carry over to the detail views. Line links are to the old code.
 
 | # | Where | Bug | Priority |
 |---|---|---|---|
@@ -260,15 +254,28 @@ The template has two tables, **Parts Inventory** (small rows) and **Parts Finish
 
 ## 5. Plan
 
-1. **Crashes and dead options:** B1, B2, B3, B15, B18. Confirm Projection and Isolate change the output. Done in 1.1, awaiting the manual check.
-2. **Correct numbers:** B6, B7, B9, B10, B11, B12, B13. Check DimX/Y/Z and Area against hand measurements on the test model plus one real job.
-3. **Thumbnail proof, then correct rows:** render 3 parts to pictures on a layout (3.9); then the part rule and List mode (3.1), B4, B14, material in the quantity key (3.2).
-4. **Built-in template (3.11):** embed the template, auto-add it, scale it to units, and replace `_Layout` with `AddPageView`. Done when the command runs on a blank default file.
-5. **Dialog (3.12):** options, empty-page preview, OK and Cancel. Remove the command-line options and the block pickers.
-6. **Cleanup:** dead `groupHandling`, margins, `pageAttributesDict`, the block-precondition help text.
-7. **Hand off** a build to one PM. Fix what they hit before taking on any P2.
+**Decided 2026-11-04: rebuild, don't fix in place.** The decisions in section 3 replace most of the old code: the command-line options and block pickers (3.11, 3.12), `_Layout` (3.11), the select-everything isolation (3.9), and RespectGroups (3.1). All of it sits in one ~1,100-line `RunCommand`, so fixing it in place would mean untangling code only to replace it. The rebuild starts from a clean structure and ports the pieces that work.
 
-Steps 1–3 come first because wrong numbers on a finished layout are the worst outcome. If time runs short, 4 matters more than 5: the command-line UI works, but failing on a blank file doesn't.
+**Ported** from the old code, with the fixes listed:
+- `GetFaces`, `GetMajorityPlane` and `GetArea`: the main-face plane, dimensions and area (3.5, 3.6). B6, B7, B9–B12.
+- `FormatValue` and `GetDimUnits`: units and number formatting (3.7). B13.
+- `GetMostCommonItem` and the merge modes (3.4). B3, B4.
+- From `RunCommand`: filling the page and row blocks, writing user text, and paginating (2, step 5); creating the detail views, with the B19–B21 view fixes (3.9). Isolation is rewritten (3.9).
+
+**Kept unchanged:** the plug-in's ID (`PartsTablePlugin.cs`) and the command name `PartsTable`, so the new build replaces the old one in Rhino; the office blocks and their user-text keys (3.3, 3.11).
+
+**Not ported:** the command-line options, `AttributesDialog.cs` and the settings code. B1, B2, B16, B17 and B18 go with them.
+
+**The old command** is renamed `PartsTableOld` and stays in the build until step 5, so old and new output can be compared on the same model.
+
+1. **Numbers.** New `PartsTable` command (2.0), with the extraction written as plain functions with no UI. Port the measuring and formatting code with B6, B7, B9–B13. Build the automated check (7). Until step 3 the command prints each row (name, quantity, dimensions, area) to the command history instead of making a layout, one row per selected object until step 2. Done when the automated check passes on dimensions, area and formatting.
+2. **Rows.** The part rule and List mode (3.1), material in the quantity key (3.2), the merge modes (3.4, B3, B4), sorting (3.8, B14, B15), and B5. Done when the automated check passes on names, quantities and sort order.
+3. **Template and layout.** Embed and auto-add the template, scaled to units (3.11); 11×17 pages with `AddPageView`; fill the page and row blocks; detail views with the new isolation (3.9). Options come from the saved settings, with defaults. Done when the command runs on a blank default file.
+4. **Dialog (3.12):** options, empty-page preview, OK and Cancel, one undo record.
+5. **Remove the old code:** `PartsTableOld`, `AttributesDialog.cs` and their settings.
+6. **Hand off** a build to one PM. Fix what they hit before taking on any P2.
+
+Steps 1–2 come first because wrong numbers on a finished layout are the worst outcome, and they're checked automatically without any layout. If time runs short, 3 matters more than 4: with default options the command still makes a correct table, but failing on a blank file doesn't.
 
 Each step is a separate commit, so a regression can be reverted on its own.
 
@@ -294,24 +301,23 @@ Each step is a separate commit, so a regression can be reverted on its own.
 
 ## 7. Testing
 
-Each step in section 5 is tested at the levels that apply. Every step bumps `<Version>` in `PartsTable.csproj` (1.0 → 1.1 → …), which shows in Rhino's plug-in manager, so it's always clear which build is being tested.
+Each step in section 5 is tested at the levels that apply. The rebuild starts at 2.0, and every step bumps `<Version>` in `PartsTable.csproj` (2.0 → 2.1 → …), which shows in Rhino's plug-in manager, so it's always clear which build is being tested.
 
 1. **Build:** `dotnet build` for net48, net7 and net8. Catches compile errors only.
 2. **Automated check** (`tests/`): a console program that starts Rhino in the background (Rhino.Inside, as in the spike), opens `tests/fixtures.3dm`, runs the extraction code, and compares each part to expected values. It prints PASS or FAIL per part. It does no thumbnail capture, which was the part that crashed in the spike.
    - `tests/fixtures.3dm` is generated by a Python script (rhino3dm). Each part is named after its case: a plain box, a rotated and scaled block instance, a sphere, a lone planar surface, a mesh with no normals, nested groups, identical parts with different materials, names like "Dresser Side"/"Dresser Top", and a feet-inches dimension style.
    - Expected values come from the geometry the script creates, not from the plug-in's output.
-   - It needs the extraction code moved out of `RunCommand` into callable functions. Step 2 rewrites that code anyway, so the move happens there.
+   - The rebuild writes the extraction as plain functions with no UI from step 1, so the check can call them.
 3. **Manual in Rhino:** F5 (section 6), then work through `tests/CHECKLIST.md`. About 5 minutes.
 
 | Step | Build | Automated | Manual |
 |---|---|---|---|
-| 1. Crashes and dead options | ✓ | – | Projection and Isolate each change the layout. Parts with no material don't crash. Escape, then run again. |
-| 2. Correct numbers | ✓ | ✓ main gate | Spot-check rows on one real job |
-| 3. Correct rows | ✓ | ✓ names, sort order, quantities | Read through the table on the test model |
-| 4. Built-in template | ✓ | ✓ blocks added to an empty inch doc and an empty mm doc | File → New (default template), run the command, get 11×17 pages |
-| 5. Dialog | ✓ | – | Preview shows; Cancel leaves nothing; OK, then one Undo removes everything |
-| 6. Cleanup | ✓ | ✓ full rerun | Rerun the step 4 check |
-| 7. PM handoff | Release | ✓ | A PM's real job |
+| 1. Numbers | ✓ | ✓ main gate: dimensions, area, formatting | Spot-check printed rows on one real job against hand measurements |
+| 2. Rows | ✓ | ✓ names, quantities, sort order | Read through the printed rows for the test model |
+| 3. Template and layout | ✓ | ✓ blocks added to an empty inch doc and an empty mm doc | File → New (default template), run the command, get 11×17 pages; each detail shows only its part |
+| 4. Dialog | ✓ | – | Preview shows; Cancel leaves nothing; OK, then one Undo removes everything |
+| 5. Remove the old code | ✓ | ✓ full rerun | Rerun the step 3 check |
+| 6. PM handoff | Release | ✓ | A PM's real job |
 
 **Decide:** can the 22-object test model (`Group01`, `Group11`) go in `tests/`, or does it stay outside the repo? Which real job is used for spot checks?
 
@@ -319,7 +325,7 @@ Each step in section 5 is tested at the levels that apply. Every step bumps `<Ve
 
 ## 8. Open questions
 
-1. Views per row: widen the Inventory image area, or cap Inventory at 2 views? Part-relative or world views? (3.9)
+1. Components inside blocks: show the whole block instance in the detail, or render those rows as pictures? (3.9)
 2. Does layer belong in the "identical part" key? (3.2)
 3. Layer column: short name or full path? (3.3)
 4. Dimensions: sorted L × W × T, or X/Y/Z as measured? (3.5)
@@ -328,4 +334,6 @@ Each step in section 5 is tested at the levels that apply. Every step bumps `<Ve
 7. Which shared folder hosts the `.yak` package? (6)
 8. Test model and real job for testing? (7)
 
-Resolved 2026-10-07: picture thumbnails with zero model-space artifacts (3.9); what counts as a part, the Assemblies/Components modes, and naming (3.1); template source is `2-7 Standard.3dm` (3.11); all layouts are 11×17 portrait, and printing on Letter is left to the print dialog; the preview shows header text and grid lines only, with no part data (3.12).
+Resolved 2026-11-04: rebuild instead of fixing in place (1, 5). Detail views stay, adjustable by hand, instead of pictures; the template's `$DETAIL` names set the views, in world directions, with no automatic best angle (3.9).
+
+Resolved 2026-10-07: picture thumbnails with zero model-space artifacts (3.9, reversed 2026-11-04); what counts as a part, the Assemblies/Components modes, and naming (3.1); template source is `2-7 Standard.3dm` (3.11); all layouts are 11×17 portrait, and printing on Letter is left to the print dialog; the preview shows header text and grid lines only, with no part data (3.12).
