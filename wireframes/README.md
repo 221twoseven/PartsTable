@@ -6,7 +6,7 @@ Drawings of what PartsTable shows and what it makes, so everyone builds and revi
 - **The dialog (1)** has the options listed in SPEC 3.12. Their arrangement is a proposal.
 - **The Excel export (4)** comes after 2.0 (SPEC 3.14). Its layout is a proposal.
 - The pages show what the dialog as drawn would make: Components mode, so PART OF is filled, sorted by Name.
-- Red numbers match the notes under each drawing. Every **Decide** is also in SPEC section 8.
+- Red numbers match the notes under each drawing. Q numbers are the open questions in SPEC section 8.
 
 How it runs:
 
@@ -18,9 +18,9 @@ How it runs:
 
 ![PartsTable dialog](1-dialog.svg)
 
-1. **Table type** appears only if both tables ship. **Decide:** both, or Parts Inventory only? (SPEC 3.13)
+1. **Table type** appears only if both tables ship (Q6).
 2. **Views:** each row's detail view uses this display mode and projection. Isolate hides every other object in that view (SPEC 3.9).
-3. **Columns:** defaults from SPEC 3.3. But the template's fields are fixed. Turning a column off can't remove it from the page; it only stops the value being written. Some fields then print `####`, such as NOTES on Parts Finishing, and Notes is off by default. **Decide:** what "off" should do, or whether this group goes.
+3. **Columns:** defaults from SPEC 3.3. But the template's fields are fixed. Turning a column off can't remove it from the page; it only stops the value being written. What "off" should do is Q14.
 4. **Preview:** the empty page as it will print, with header and grid lines only. No part data and no views (decided 2026-10-07).
 5. **OK** makes all the pages as one undo step. **Cancel** changes nothing.
 
@@ -30,11 +30,11 @@ How it runs:
 
 11×17 portrait. Page block `$PartsInventory_Page_11x17_A`; rows are `$PartsInventory_Row_11x17_A_Small`, 0.75 in tall.
 
-1. **Title:** the layout page's name up to any "(", then "- PARTS INVENTORY". **Decide:** how the plug-in names the pages. The spec doesn't say.
-2. **JOBCODE - PROJECT** is fixed text in the page block, so every table prints it as is. **Decide:** should the plug-in fill it in, and from what, or do people edit it?
-3. **Name and size:** the name follows SPEC 3.1. The size is DimX x DimY x DimZ, in the units shown in the heading. **Decide:** sorted L × W × T, or X/Y/Z as measured? (SPEC 3.5)
+1. **Title:** the layout page's name up to any "(", then "- PARTS INVENTORY". How the plug-in names the pages is Q11.
+2. **JOBCODE - PROJECT** is fixed text in the page block, so every table prints it as is (Q12).
+3. **Name and size:** the name follows SPEC 3.1. The size is DimX x DimY x DimZ, in the units shown in the heading. Sorted or as measured is Q4.
 4. **VISUAL:** one live detail view per row. Its rectangle is named `$DETAIL` with no view suffix, so it gets the first view in the cycle, SW isometric (SPEC 3.9).
-5. **The headings don't match the field names.** MATERIAL prints the part's **Layer**, and FINISH prints **Finish + Material** (the render material). **Decide:** is that intended, with layers named after the stock (MDF, Birch Ply) and render materials after the finish?
+5. **The headings don't match the field names.** MATERIAL prints the part's **Layer**, and FINISH prints **Finish + Material** (the render material). Whether that's intended is Q13.
 6. **QUANTITY** is Quantity × QuantityMultiplier, calculated by the text field.
 7. **PART OF** is the Assembly field: the outermost group or block the component came from. It's blank in Assemblies mode.
 8. **CNC'D? to ASSEM.?** are tracking columns, ticked by hand on the printout. The plug-in leaves them empty. The spec doesn't mention them.
@@ -47,9 +47,9 @@ How it runs:
 Page block `$PartsFinishing_2Col_Page_11x17_A`, with two columns of `$PartsFinishing_2Col_Row_11x17_A_Large` rows, 1.5 in tall. The title, JOBCODE and page count work as on Parts Inventory.
 
 1. **UNITS** prints the dimension units for the page. Sizes carry them too.
-2. **FRONT VIEW / BACK VIEW:** the labels say front and back, but the detail rectangles are named `$DETAIL1` and `$DETAIL2` with no suffix. The plug-in would show SW and NE isometric views instead. Fix when the template is exported (plan step 3) by renaming them `$DETAIL1_Front` and `$DETAIL2_Back`. The drawing shows the intended front and back.
+2. **FRONT VIEW / BACK VIEW:** the labels say front and back, but the detail rectangles are named `$DETAIL1` and `$DETAIL2` with no suffix. The plug-in would show SW and NE isometric views instead. A template fix in SPEC 3.11. The drawing shows the intended front and back.
 3. FINISH prints Finish + Material, and MATRL. prints the Layer, as on Parts Inventory (note 5 there).
-4. **AREA** prints the length unit ("in") after the area. It should be square units (in²). Fix in the template at step 3.
+4. **AREA** prints the length unit ("in") after the area. It should be square units (in²): a template fix in SPEC 3.11.
 5. Rows fill column 1 (10 rows), then column 2, so 20 per page.
 
 ## 4. Excel export (after 2.0)
@@ -60,5 +60,5 @@ Page block `$PartsFinishing_2Col_Page_11x17_A`, with two columns of `$PartsFinis
 
 1. One image per row, captured from the row's detail view on the layout. It floats over the cell, anchored to its row, so sorting or filtering in Excel can misplace it. Parts Finishing would have two image columns, front and back.
 2. The columns follow the printed table, including anything typed in by hand. Material and Finish mean what the table prints under those headings (Parts Inventory, note 5).
-3. **Decide:** include the hand-ticked tracking columns? They're arguably more useful in a spreadsheet than on paper.
-4. One sheet per table. **Decide:** one-way, where the spreadsheet is a deliverable, or two-way, where edits come back into Rhino? The proposal is one-way first (SPEC 3.14).
+3. Whether to include the hand-ticked tracking columns is Q15.
+4. One sheet per table. One-way or two-way is Q9; the proposal is one-way first.

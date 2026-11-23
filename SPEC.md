@@ -1,6 +1,6 @@
 # PartsTable: functionality spec
 
-Status: revised 2026-11-23: command suite and Excel export (3.14); wireframes (`wireframes/`) and the questions they raised (8); handed off (`README.md`). 2026-11-04: rebuild instead of fixing in place (1, 5); detail views stay (3.9). Earlier: 2026-10-07, and the 2026-10-06 draft, which proposed a standalone app.
+Status: revised 2026-11-23: command suite and Excel export (3.14); wireframes (`wireframes/`) and the questions they raised (8); setup moved to `README.md`, and sections 5 and 8 became the to-do list; handed off. 2026-11-04: rebuild instead of fixing in place (1, 5); detail views stay (3.9). Earlier: 2026-10-07, and the 2026-10-06 draft, which proposed a standalone app.
 Source reviewed: all of `PartsTable/PartsTableCommand.cs` (1,498 lines), `AttributesDialog.cs`, `PartsTablePlugin.cs` and `PartsTable.csproj`. Line links (L…) point into that file, which stays until step 5 of the plan (5). After that, see commit `ec561b9`.
 
 **How to mark this up:** each feature ends with a **Proposal** (Keep / Change / Drop / Decide). **Keep** means keep the behaviour; the code is rebuilt either way. Write your answer inline, e.g. `→ <your name>: keep, but …`.
@@ -194,9 +194,9 @@ Also in the file, and not part of the template: `TITLEBLOCK` (the office title b
 The row fields use the keys Name, DimX, DimY, DimZ, DimUnits, Layer, Material, Finish, Quantity, QuantityMultiplier, Assembly, Area and Notes. The page fields use DimUnits, Page and NumPages. Which field prints under which heading is shown in [wireframes](wireframes/README.md), drawings 2 and 3, traced from the blocks on 2026-11-23.
 
 **Template fixes found by the wireframes.** Proposal: make them when the blocks are exported (step 3).
-- Parts Finishing labels its two views FRONT VIEW and BACK VIEW, but the rectangles are named `$DETAIL1` and `$DETAIL2`, so they'd get SW and NE isometric views. Rename them `$DETAIL1_Front` and `$DETAIL2_Back`.
-- Parts Finishing prints AREA with the length unit ("in"). It should be square units.
-- Several fields print `####` when their key is missing, such as PART OF in Assemblies mode and NOTES. The plug-in should write every key the template reads, even when the value is empty.
+- [ ] Parts Finishing labels its two views FRONT VIEW and BACK VIEW, but the rectangles are named `$DETAIL1` and `$DETAIL2`, so they'd get SW and NE isometric views. Rename them `$DETAIL1_Front` and `$DETAIL2_Back`.
+- [ ] Parts Finishing prints AREA with the length unit ("in"). It should be square units.
+- [ ] Several fields print `####` when their key is missing, such as PART OF in Assemblies mode and NOTES. The plug-in should write every key the template reads, even when the value is empty.
 
 **Page size:** every layout is 11×17 (Tabloid/Ledger) portrait, the size the blocks are drawn for. There is no paper-size option. Printing on Letter is done by scaling in Rhino's print dialog, not by the plug-in (decided 2026-10-07).
 
@@ -305,13 +305,15 @@ Agreed in discussion on 2026-11-04. `PartsTable` ships first (5). These commands
 
 **The old command** is renamed `PartsTableOld` and stays in the build until step 5, so old and new output can be compared on the same model.
 
-1. **Numbers.** New `PartsTable` command (2.0), with the extraction written as plain functions with no UI. Port the measuring and formatting code with B6, B7, B9–B13. Build the automated check (7). Until step 3 the command prints each row (name, quantity, dimensions, area) to the command history instead of making a layout, one row per selected object until step 2. Done when the automated check passes on dimensions, area and formatting.
-2. **Rows.** The part rule and List mode (3.1), material in the quantity key (3.2), the merge modes (3.4, B3, B4), sorting (3.8, B14, B15), and B5. Done when the automated check passes on names, quantities and sort order.
-3. **Template and layout.** Embed and auto-add the template, scaled to units (3.11); 11×17 pages with `AddPageView`; fill the page and row blocks; detail views with the new isolation (3.9); an ID on each table (3.14). Options come from the saved settings, with defaults. Done when the command runs on a blank default file.
-4. **Dialog (3.12):** options, empty-page preview, OK and Cancel, one undo record.
-5. **Remove the old code:** `PartsTableOld`, `AttributesDialog.cs` and their settings.
-6. **Hand off** a build to one PM. Fix what they hit before taking on any P2.
-7. **More commands (3.14)**, in the order PMs ask for them.
+Tick each step when it's done.
+
+- [ ] **1. Numbers.** New `PartsTable` command (2.0), with the extraction written as plain functions with no UI. Port the measuring and formatting code with B6, B7, B9–B13. Build the automated check (7). Until step 3 the command prints each row (name, quantity, dimensions, area) to the command history instead of making a layout, one row per selected object until step 2. Done when the automated check passes on dimensions, area and formatting.
+- [ ] **2. Rows.** The part rule and List mode (3.1), material in the quantity key (3.2), the merge modes (3.4, B3, B4), sorting (3.8, B14, B15), and B5. Done when the automated check passes on names, quantities and sort order.
+- [ ] **3. Template and layout.** Embed and auto-add the template, scaled to units (3.11); 11×17 pages with `AddPageView`; fill the page and row blocks; detail views with the new isolation (3.9); an ID on each table (3.14); the template fixes (3.11). Options come from the saved settings, with defaults. Done when the command runs on a blank default file.
+- [ ] **4. Dialog (3.12):** options, empty-page preview, OK and Cancel, one undo record.
+- [ ] **5. Remove the old code:** `PartsTableOld`, `AttributesDialog.cs` and their settings.
+- [ ] **6. Hand off** a build to one PM, packaged as a `.yak` (6). Fix what they hit before taking on any P2.
+- [ ] **7. More commands (3.14)**, in the order PMs ask for them.
 
 Steps 1–2 come first because wrong numbers on a finished layout are the worst outcome, and they're checked automatically without any layout. If time runs short, 3 matters more than 4: with default options the command still makes a correct table, but failing on a blank file doesn't.
 
@@ -323,21 +325,13 @@ Each step is a separate commit, so a regression can be reverted on its own.
 
 **What the plug-in is:** a Rhino 8 plug-in file, `PartsTable.rhp`. It's a .NET DLL with Rhino's extension. It adds one Rhino command, **`PartsTable`**.
 
-**Developer, in Visual Studio:**
-1. Open `PartsTable.slnx` at the repo root. If your Visual Studio is too old for `.slnx`, open `PartsTable/PartsTable.csproj` instead.
-2. In the debug-target dropdown next to the green Start button, pick **Rhino 8 - netcore**. It comes from `Properties/launchSettings.json`.
-3. Press **F5**. Visual Studio builds the plug-in and starts Rhino 8, which loads the debug build from `bin/Debug` (through the `RHINO_PACKAGE_DIRS` environment variable). Nothing is installed. Close Rhino to stop debugging.
-4. In Rhino, open a model, type `PartsTable`, and press Enter.
-
-**Developer, in VS Code:** File → Open Folder → the inner `PartsTable/` folder (it holds `.vscode/`). Install the C# extension (`ms-dotnettools.csharp`). In Run and Debug, pick **Rhino 8 - netcore** and press F5. Same result as above.
-
-**Source:** `https://github.com/221twoseven/PartsTable`. Clone it to a local drive. Building on a network share is slow and can hit locked files.
+**Developer:** setup, building and running are in the [README](README.md#setup).
 
 **PM, day to day:** in Rhino, type `PartsTable` and press Enter. A toolbar button can be added later.
 
-**PM, install and update:** the release build is packaged as a Rhino package (`.yak`) and put in a shared folder. Each PM adds that folder once as a package source (Rhino → Options → Package Manager → Sources), then installs PartsTable from Rhino's `PackageManager`. Updates show up there. That avoids copying `.rhp` files around, and avoids the alternative of loading the `.rhp` straight from the share, which Rhino locks while running, so it can't be updated while anyone has Rhino open. **Decide:** which shared folder?
+**PM, install and update:** the release build is packaged as a Rhino package (`.yak`) and put in a shared folder. Each PM adds that folder once as a package source (Rhino → Options → Package Manager → Sources), then installs PartsTable from Rhino's `PackageManager`. Updates show up there. That avoids copying `.rhp` files around, and avoids the alternative of loading the `.rhp` straight from the share, which Rhino locks while running, so it can't be updated while anyone has Rhino open. **Decide:** which shared folder? (Q7)
 
-**Before the first `.yak`:** replace the placeholders that Rhino's plug-in manager and Package Manager show: `Company` and `Description` in `PartsTable.csproj`, and the empty `PlugInDescription` fields in `Properties/AssemblyInfo.cs`.
+- [ ] **Before the first `.yak`:** replace the placeholders that Rhino's plug-in manager and Package Manager show: `Company` and `Description` in `PartsTable.csproj`, and the empty `PlugInDescription` fields in `Properties/AssemblyInfo.cs`.
 
 ---
 
@@ -350,7 +344,7 @@ Each step in section 5 is tested at the levels that apply. The rebuild starts at
    - `tests/fixtures.3dm` is generated by a Python script (rhino3dm). Each part is named after its case: a plain box, a rotated and scaled block instance, a sphere, a lone planar surface, a mesh with no normals, nested groups, identical parts with different materials, names like "Dresser Side"/"Dresser Top", and a feet-inches dimension style.
    - Expected values come from the geometry the script creates, not from the plug-in's output.
    - The rebuild writes the extraction as plain functions with no UI from step 1, so the check can call them.
-3. **Manual in Rhino:** F5 (section 6), then work through `tests/CHECKLIST.md`. About 5 minutes.
+3. **Manual in Rhino:** F5 (README, Setup), then work through `tests/CHECKLIST.md`. About 5 minutes.
 
 | Step | Build | Automated | Manual |
 |---|---|---|---|
@@ -367,24 +361,23 @@ Each step in section 5 is tested at the levels that apply. The rebuild starts at
 
 ## 8. Open questions
 
-1. Components inside blocks: show the whole block instance in the detail, or render those rows as pictures? (3.9)
-2. Does layer belong in the "identical part" key? (3.2)
-3. Layer column: short name or full path? (3.3)
-4. Dimensions: sorted L × W × T, or X/Y/Z as measured? (3.5)
-5. Is a nested-group test model available to verify 3.1?
-6. Ship both Parts Inventory and Parts Finishing, or Inventory only? (3.13)
-7. Which shared folder hosts the `.yak` package? (6)
-8. Test model and real job for testing? (7)
-9. Excel export: one-way or two-way? (3.14)
-10. Dialog or docked panel? Depends on how often PMs re-run the table. (3.14)
+The user decides these. None of them block step 1. When one is answered, write the answer where the question is raised, then tick it here with the date and the answer in a few words. Q11–Q15 were raised by the [wireframes](wireframes/README.md) on 2026-11-23.
 
-Raised by the [wireframes](wireframes/README.md) on 2026-11-23:
-
-11. How does the plug-in name the layout pages? The title prints the page name up to any "(".
-12. "JOBCODE - PROJECT" is fixed text in both page blocks. Should the plug-in fill it in, and from what, or do people edit it?
-13. The MATERIAL heading prints the Layer field, and FINISH prints Finish + Material. Is that intended?
-14. The template's fields are fixed, so what does turning a column off in the dialog do? An unwritten value prints `####` in some fields. (3.12)
-15. Should the Excel export include the hand-ticked tracking columns (CNC'D? to ASSEM.?)? (3.14)
+- [ ] **Q1.** Components inside blocks: show the whole block instance in the detail, or render those rows as pictures? (3.9)
+- [ ] **Q2.** Does layer belong in the "identical part" key? (3.2)
+- [ ] **Q3.** Layer column: short name or full path? (3.3)
+- [ ] **Q4.** Dimensions: sorted L × W × T, or X/Y/Z as measured? (3.5)
+- [ ] **Q5.** Is a nested-group test model available to verify 3.1?
+- [ ] **Q6.** Ship both Parts Inventory and Parts Finishing, or Inventory only? (3.13)
+- [ ] **Q7.** Which shared folder hosts the `.yak` package? (6)
+- [ ] **Q8.** Which test model and real job, and can the test model go in `tests/`? (7)
+- [ ] **Q9.** Excel export: one-way or two-way? (3.14)
+- [ ] **Q10.** Dialog or docked panel? Depends on how often PMs re-run the table. (3.14)
+- [ ] **Q11.** How does the plug-in name the layout pages? The title prints the page name up to any "(".
+- [ ] **Q12.** "JOBCODE - PROJECT" is fixed text in both page blocks. Should the plug-in fill it in, and from what, or do people edit it?
+- [ ] **Q13.** The MATERIAL heading prints the Layer field, and FINISH prints Finish + Material. Is that intended?
+- [ ] **Q14.** The template's fields are fixed, so what does turning a column off in the dialog do? (3.12)
+- [ ] **Q15.** Should the Excel export include the hand-ticked tracking columns (CNC'D? to ASSEM.?)? (3.14)
 
 Resolved 2026-11-04: rebuild instead of fixing in place (1, 5). Detail views stay, adjustable by hand, instead of pictures; the template's `$DETAIL` names set the views, in world directions, with no automatic best angle (3.9).
 
