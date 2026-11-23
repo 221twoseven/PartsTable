@@ -355,7 +355,7 @@ Each step in section 5 is tested at the levels that apply. The rebuild starts at
 | 5. Remove the old code | ✓ | ✓ full rerun | Rerun the step 3 check |
 | 6. PM handoff | Release | ✓ | A PM's real job |
 
-**Decide:** can the 22-object test model (`Group01`, `Group11`) go in `tests/`, or does it stay outside the repo? Which real job is used for spot checks?
+**Decided 2026-11-23: no special test model.** The manual checks and spot checks use a real job the developer knows well, so wrong numbers stand out. Ideally it has groups of several solids, block instances, identical parts, nested groups and a part with no material. It's client work, so it stays out of the repo. The automated check uses its own generated file, `tests/fixtures.3dm`.
 
 ---
 
@@ -370,7 +370,7 @@ The user decides these. None of them block step 1. When one is answered, write t
 - [ ] **Q5.** Is a nested-group test model available to verify 3.1?
 - [ ] **Q6.** Ship both Parts Inventory and Parts Finishing, or Inventory only? (3.13)
 - [ ] **Q7.** Which shared folder hosts the `.yak` package? (6)
-- [ ] **Q8.** Which test model and real job, and can the test model go in `tests/`? (7)
+- [x] **Q8.** Which test model and real job, and can the test model go in `tests/`? (7) → 2026-11-23: a real job the developer knows well, kept out of the repo.
 - [ ] **Q9.** Excel export: one-way or two-way? (3.14)
 - [ ] **Q10.** Dialog or docked panel? Depends on how often PMs re-run the table. (3.14)
 - [ ] **Q11.** How does the plug-in name the layout pages? The title prints the page name up to any "(".

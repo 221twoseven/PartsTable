@@ -13,7 +13,7 @@ Start Rhino from Visual Studio with F5 (profile **Rhino 8 - netcore**), so the d
 - [ ] Until step 5: run `PartsTableOld` on the same parts. Every difference is explained by a bug in `SPEC.md` section 4.
 
 ## Rows (step 2 onward)
-- [ ] `Group01` (7 objects) is one row (List mode Assemblies, the default).
+- [ ] A group of several solids (an assembly, like a drawer) is one row in List mode Assemblies.
 - [ ] A part with no material assigned: no crash, Material shows "None".
 
 ## Layout (step 3 onward)
@@ -25,7 +25,7 @@ Start Rhino from Visual Studio with F5 (profile **Rhino 8 - netcore**), so the d
 
 ## Dialog (step 4 onward)
 - [ ] The dialog opens with the last-used options and shows the empty-page preview.
-- [ ] List mode Components: `Group01` splits into one row per component.
+- [ ] List mode Components: that assembly splits into one row per component.
 - [ ] Projection Parallel vs Perspective: the details visibly change.
 - [ ] Isolate off: neighbouring parts show in the details.
 - [ ] Cancel: nothing added to the file.

@@ -16,15 +16,17 @@ A Rhino 8 plug-in that turns the selected parts of a model into a parts table on
 - **Decided:** rebuild it from a clean structure, porting the pieces that work. The rebuild hasn't started.
 - **Next:** step 1 of the plan (SPEC section 5), "Numbers": a new `PartsTable` command (2.0) with the measuring code ported and fixed, plus the automated check.
 - **After 2.0:** four more commands: Update, Check, Clean and an Excel export (SPEC 3.14).
-- **Open questions:** SPEC section 8, Q1–Q15. None of them block step 1. They're yours to decide: write each answer where the question is raised, then tick it in section 8 with the date.
+- **Open questions:** SPEC section 8. None of them block step 1. They're yours to decide: write each answer where the question is raised, then tick it in section 8 with the date.
 
 ## Start here
 
 1. Read SPEC.md sections 1 and 5 (the goal and the plan), then section 3 for the detail behind each step, and look at the wireframes.
 2. Set up as described below.
-3. Ask Robert (GitHub `221twoseven`, who owns the repo) for what isn't in it:
-   - `2-7 Standard.3dm`, the office Rhino template that the table's page and row blocks come from (SPEC 3.11).
-   - The 22-object test model (`Group01`, `Group11`) and a real job for spot checks (SPEC section 7).
+3. Two things you need that aren't in the repo:
+   - **The office template, `2-7 Standard.3dm`.** Your copy is in your Rhino template folder (`%AppData%\McNeel\Rhinoceros\8.0\Localization\en-US\Template Files\`). Open it and check that Block Manager lists the four `$Parts…` blocks named in SPEC 3.11. The table's pages and rows come from them. If they're missing, ask Robert for his copy.
+   - **A model you know well, for testing.** Ideally it has groups of several solids (a drawer, a desk), block instances, identical parts, nested groups, and a part with no material. Keep it out of the repo (SPEC section 7).
+
+Robert (GitHub `221twoseven`) owns the repo and its settings.
 
 ## Setup
 
