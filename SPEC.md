@@ -1,6 +1,6 @@
 # PartsTable: functionality spec
 
-Status: revised 2026-11-04: rebuild instead of fixing in place (1, 5); detail views stay (3.9). Earlier: 2026-10-07, and the 2026-10-06 draft, which proposed a standalone app.
+Status: revised 2026-11-23: command suite and Excel export (3.14); handed off (`README.md`). 2026-11-04: rebuild instead of fixing in place (1, 5); detail views stay (3.9). Earlier: 2026-10-07, and the 2026-10-06 draft, which proposed a standalone app.
 Source reviewed: all of `PartsTable/PartsTableCommand.cs` (1,498 lines), `AttributesDialog.cs`, `PartsTablePlugin.cs` and `PartsTable.csproj`. Line links (L…) point into that file, which stays until step 5 of the plan (5). After that, see commit `ec561b9`.
 
 **How to mark this up:** each feature ends with a **Proposal** (Keep / Change / Drop / Decide). **Keep** means keep the behaviour; the code is rebuilt either way. Write your answer inline, e.g. `→ Robert: keep, but …`.
@@ -22,7 +22,7 @@ The command opens **one floating dialog** with every option and a preview. OK cr
 **Out of scope:**
 - **The standalone app.** Decided 2026-10-07: not viable. It's underdefined, and it would mean weeks of work rebuilding what Rhino already gives us (file loading, display-mode rendering, layouts) before anything is usable. The Rhino.Inside thumbnail spike (`spike/`, untracked) had unresolved capture crashes. It is shelved, not to be resumed without a new decision.
 - **User-supplied blocks.** The PageBlock/RowBlock pickers go away. Changing the table's look means editing the built-in template and rebuilding the plug-in.
-- New output formats (Excel, CSV). Revisit after the plan in section 5 has shipped.
+- Output formats other than the Excel export (3.14), such as CSV.
 
 ---
 
@@ -218,6 +218,35 @@ The template has two tables, **Parts Inventory** (small rows) and **Parts Finish
 
 **Decide:** does v1 ship both tables, or only Parts Inventory?
 
+### 3.14 Command suite (new, after 2.0)
+
+Agreed in discussion on 2026-11-04. `PartsTable` ships first (5). These commands follow it, as buttons on a toolbar.
+
+| Command | What it does |
+|---|---|
+| `PartsTable` | Makes the table (3.1–3.13). |
+| `PartsTableUpdate` | Re-measures an existing table after the model changes, keeping what was typed by hand (Finish, Assembly, Notes). Without it, re-running makes a new table and the hand edits have to be typed again. |
+| `PartsCheck` | Before a table is made: highlights how the selection splits into parts (3.1) and flags unnamed parts, groups with more than one solid, and parts on unexpected layers, so the model gets fixed rather than the table. |
+| `PartsTableClean` | Removes a table and the hide-in-detail flags it left on model objects (3.9). |
+| `PartsTableExport` | Exports the table to an Excel file people can edit, with an image of each detail view. |
+
+**Needed in 2.0 so these can be added later:**
+- Update, Clean and Export all start by finding an existing table on the layout pages. Each table gets an ID, stored as user text on its page and row blocks. The ObjectId column (3.3) already links each row back to the model.
+- The extraction stays separate from the layout code (already the plan, 5), so Update and Check can reuse it.
+
+**Excel export:**
+- It reads the finished table, not the selection, so the spreadsheet matches the layout, including hand-typed values and hand-adjusted detail views.
+- Images: capture the layout page with `ViewCapture` and crop each detail's rectangle. This runs inside Rhino, unlike the spike that crashed. JPEGs about 300 px wide keep a 200-row job to a few MB.
+- Library: ClosedXML (MIT licence). Not EPPlus, which needs a paid licence for commercial use. **Risk:** ClosedXML depends on `DocumentFormat.OpenXml`; check early that it doesn't clash with a copy Rhino loads.
+- Images float over the cells, anchored to their row. They move when rows are inserted, but sorting or filtering in Excel can misplace them. The libraries can't write in-cell pictures yet.
+- **Decide:** one-way or two-way? One-way: the spreadsheet is a deliverable, the layout stays the master, and edits made in Excel stay there. Two-way: edits come back into Rhino, through an import or `PartsTableUpdate`. Proposal: one-way first.
+
+**Order:** after the PM hand-off (5, step 6), in the order PMs ask for them. Update is the likely first.
+
+**Toolbar:** the commands ship as buttons, on the office TwoSeven toolbar if that gets built, otherwise on a PartsTable toolbar inside the same `.yak`.
+
+**Idea, not decided:** a docked panel with the options and a "Make table" button, instead of the dialog (3.12). Worth it if PMs make tables all day, not if they make one per job.
+
 ---
 
 ## 4. Bug list
@@ -270,10 +299,11 @@ The template has two tables, **Parts Inventory** (small rows) and **Parts Finish
 
 1. **Numbers.** New `PartsTable` command (2.0), with the extraction written as plain functions with no UI. Port the measuring and formatting code with B6, B7, B9–B13. Build the automated check (7). Until step 3 the command prints each row (name, quantity, dimensions, area) to the command history instead of making a layout, one row per selected object until step 2. Done when the automated check passes on dimensions, area and formatting.
 2. **Rows.** The part rule and List mode (3.1), material in the quantity key (3.2), the merge modes (3.4, B3, B4), sorting (3.8, B14, B15), and B5. Done when the automated check passes on names, quantities and sort order.
-3. **Template and layout.** Embed and auto-add the template, scaled to units (3.11); 11×17 pages with `AddPageView`; fill the page and row blocks; detail views with the new isolation (3.9). Options come from the saved settings, with defaults. Done when the command runs on a blank default file.
+3. **Template and layout.** Embed and auto-add the template, scaled to units (3.11); 11×17 pages with `AddPageView`; fill the page and row blocks; detail views with the new isolation (3.9); an ID on each table (3.14). Options come from the saved settings, with defaults. Done when the command runs on a blank default file.
 4. **Dialog (3.12):** options, empty-page preview, OK and Cancel, one undo record.
 5. **Remove the old code:** `PartsTableOld`, `AttributesDialog.cs` and their settings.
 6. **Hand off** a build to one PM. Fix what they hit before taking on any P2.
+7. **More commands (3.14)**, in the order PMs ask for them.
 
 Steps 1–2 come first because wrong numbers on a finished layout are the worst outcome, and they're checked automatically without any layout. If time runs short, 3 matters more than 4: with default options the command still makes a correct table, but failing on a blank file doesn't.
 
@@ -291,7 +321,9 @@ Each step is a separate commit, so a regression can be reverted on its own.
 3. Press **F5**. Visual Studio builds the plug-in and starts Rhino 8, which loads the debug build from `bin/Debug` (through the `RHINO_PACKAGE_DIRS` environment variable). Nothing is installed. Close Rhino to stop debugging.
 4. In Rhino, open a model, type `PartsTable`, and press Enter.
 
-**Developer, in VS Code:** File → Open Folder → the inner `PartsTable/` folder (it holds `.vscode/`). Install the C# extension (`ms-dotnettools.csharp`). In Run and Debug, pick **Rhino 8 - netcore** and press F5. Same result as above. The repo is on a network share (`Z:`), and builds there are slow and can hit locked files. A local clone is better for daily work.
+**Developer, in VS Code:** File → Open Folder → the inner `PartsTable/` folder (it holds `.vscode/`). Install the C# extension (`ms-dotnettools.csharp`). In Run and Debug, pick **Rhino 8 - netcore** and press F5. Same result as above.
+
+**Source:** `https://github.com/221twoseven/PartsTable`. Clone it to a local drive. Building on a network share is slow and can hit locked files.
 
 **PM, day to day:** in Rhino, type `PartsTable` and press Enter. A toolbar button can be added later.
 
@@ -333,6 +365,8 @@ Each step in section 5 is tested at the levels that apply. The rebuild starts at
 6. Ship both Parts Inventory and Parts Finishing, or Inventory only? (3.13)
 7. Which shared folder hosts the `.yak` package? (6)
 8. Test model and real job for testing? (7)
+9. Excel export: one-way or two-way? (3.14)
+10. Dialog or docked panel? Depends on how often PMs re-run the table. (3.14)
 
 Resolved 2026-11-04: rebuild instead of fixing in place (1, 5). Detail views stay, adjustable by hand, instead of pictures; the template's `$DETAIL` names set the views, in world directions, with no automatic best angle (3.9).
 

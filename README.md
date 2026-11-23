@@ -1,2 +1,28 @@
 # PartsTable
-Rhino Model Inventory Generator
+
+A Rhino 8 plug-in that turns the selected parts of a model into a parts table on 11×17 layout pages: one row per part, with quantity, dimensions, area and detail views.
+
+[SPEC.md](SPEC.md) is the source of truth: the goal, every decision made so far, the known bugs, and the plan. This page only says where things stand and where to start.
+
+## Where it stands (2026-11-23)
+
+- **Code:** the original plug-in, version 1.2 (`PartsTable/PartsTableCommand.cs`). It works, but it has known bugs (SPEC section 4).
+- **Decided:** rebuild it from a clean structure, porting the pieces that work (SPEC section 5). The rebuild hasn't started.
+- **Next:** step 1 of the plan, "Numbers": a new `PartsTable` command (2.0) with the measuring code ported and fixed, plus the automated check (SPEC section 7).
+- **After 2.0:** four more commands, Update, Check, Clean and an Excel export (SPEC 3.14).
+- **Open questions:** SPEC section 8. None of them block step 1. Answers come from Robert, written inline in SPEC.md.
+
+## Start here
+
+1. Read SPEC.md sections 1 and 5 (the goal and the plan), then section 3 for the detail behind each step.
+2. Install Rhino 8 (Windows), the .NET 8 SDK, and Visual Studio 2022 or VS Code with the C# extension.
+3. Clone this repo to a local drive, then build and run as described in SPEC section 6. F5 starts Rhino 8 with the debug build loaded.
+4. Before handing a build to anyone, work through [tests/CHECKLIST.md](tests/CHECKLIST.md) in Rhino.
+
+## Not in the repo
+
+Ask Robert for these:
+
+- `2-7 Standard.3dm`, the office Rhino template that the table's page and row blocks come from (SPEC 3.11). Step 3 of the plan exports the blocks from it.
+- The 22-object test model (`Group01`, `Group11`) and a real job for spot checks (SPEC section 7).
+- `spike/`, a shelved Rhino.Inside thumbnail experiment. It was left out of the repo on purpose (SPEC section 1).
