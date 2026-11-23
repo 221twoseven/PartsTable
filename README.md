@@ -14,7 +14,7 @@ A Rhino 8 plug-in that turns the selected parts of a model into a parts table on
 
 ## Start here
 
-1. Read SPEC.md sections 1 and 5 (the goal and the plan), then section 3 for the detail behind each step.
+1. Read SPEC.md sections 1 and 5 (the goal and the plan), then section 3 for the detail behind each step. The [wireframes](wireframes/README.md) show the dialog and the pages it makes.
 2. Follow [SETUP.md](SETUP.md) to install the tools, connect GitHub, and build and run the plug-in. It also covers Claude Code with Rhino MCP, and what has to stay in sync with GitHub.
 3. Before handing a build to anyone, work through [tests/CHECKLIST.md](tests/CHECKLIST.md) in Rhino.
 

@@ -1,6 +1,6 @@
 # PartsTable: functionality spec
 
-Status: revised 2026-11-23: command suite and Excel export (3.14); handed off (`README.md`). 2026-11-04: rebuild instead of fixing in place (1, 5); detail views stay (3.9). Earlier: 2026-10-07, and the 2026-10-06 draft, which proposed a standalone app.
+Status: revised 2026-11-23: command suite and Excel export (3.14); wireframes (`wireframes/`) and the questions they raised (8); handed off (`README.md`). 2026-11-04: rebuild instead of fixing in place (1, 5); detail views stay (3.9). Earlier: 2026-10-07, and the 2026-10-06 draft, which proposed a standalone app.
 Source reviewed: all of `PartsTable/PartsTableCommand.cs` (1,498 lines), `AttributesDialog.cs`, `PartsTablePlugin.cs` and `PartsTable.csproj`. Line links (L…) point into that file, which stays until step 5 of the plan (5). After that, see commit `ec561b9`.
 
 **How to mark this up:** each feature ends with a **Proposal** (Keep / Change / Drop / Decide). **Keep** means keep the behaviour; the code is rebuilt either way. Write your answer inline, e.g. `→ <your name>: keep, but …`.
@@ -191,7 +191,11 @@ These are the user-text keys the row block's text fields read. Keys stay as they
 
 Also in the file, and not part of the template: `TITLEBLOCK` (the office title block) and `$PartsInventory_Page_11x17_A 01` (an identical duplicate of the Inventory page).
 
-The row fields use the keys Name, DimUnits, DimX, Layer, Area, Quantity, Finish, Assembly and Notes.
+The row fields use the keys Name, DimX, DimY, DimZ, DimUnits, Layer, Material, Finish, Quantity, QuantityMultiplier, Assembly, Area and Notes. The page fields use DimUnits, Page and NumPages. Which field prints under which heading is shown in [wireframes](wireframes/README.md), drawings 2 and 3, traced from the blocks on 2026-11-23.
+
+**Template fixes found by the wireframes.** Proposal: make them when the blocks are exported (step 3).
+- Parts Finishing labels its two views FRONT VIEW and BACK VIEW, but the rectangles are named `$DETAIL1` and `$DETAIL2`, so they'd get SW and NE isometric views. Rename them `$DETAIL1_Front` and `$DETAIL2_Back`.
+- Parts Finishing prints AREA with the length unit ("in"). It should be square units.
 
 **Page size:** every layout is 11×17 (Tabloid/Ledger) portrait, the size the blocks are drawn for. There is no paper-size option. Printing on Letter is done by scaling in Rhino's print dialog, not by the plug-in (decided 2026-10-07).
 
@@ -211,6 +215,8 @@ The row fields use the keys Name, DimUnits, DimX, Layer, Area, Quantity, Finish,
 - **Options:** table type (if both tables are kept, see 3.13), display mode, projection, isolate (3.9), sorting, List mode (Assemblies or Components, 3.1), and visible columns.
 - **Preview:** the empty page as it will print: the page block's header text and the row grid lines (page block plus empty row blocks, filled to as many rows as fit). It's drawn from the template's curves and text, scaled to fit, and redraws when the table type changes. **No part data and no thumbnails in the preview** (decided 2026-10-07), so it doesn't wait on extraction.
 - **OK** runs the extraction and creates the layout pages in one undo record, so a single Undo removes them. **Cancel** changes nothing.
+
+Wireframe: [wireframes](wireframes/README.md), drawing 1. The arrangement is a proposal.
 
 ### 3.13 Table types (new)
 
@@ -240,6 +246,7 @@ Agreed in discussion on 2026-11-04. `PartsTable` ships first (5). These commands
 - Library: ClosedXML (MIT licence). Not EPPlus, which needs a paid licence for commercial use. **Risk:** ClosedXML depends on `DocumentFormat.OpenXml`; check early that it doesn't clash with a copy Rhino loads.
 - Images float over the cells, anchored to their row. They move when rows are inserted, but sorting or filtering in Excel can misplace them. The libraries can't write in-cell pictures yet.
 - **Decide:** one-way or two-way? One-way: the spreadsheet is a deliverable, the layout stays the master, and edits made in Excel stay there. Two-way: edits come back into Rhino, through an import or `PartsTableUpdate`. Proposal: one-way first.
+- Wireframe: [wireframes](wireframes/README.md), drawing 4.
 
 **Order:** after the PM hand-off (5, step 6), in the order PMs ask for them. Update is the likely first.
 
@@ -367,6 +374,14 @@ Each step in section 5 is tested at the levels that apply. The rebuild starts at
 8. Test model and real job for testing? (7)
 9. Excel export: one-way or two-way? (3.14)
 10. Dialog or docked panel? Depends on how often PMs re-run the table. (3.14)
+
+Raised by the [wireframes](wireframes/README.md) on 2026-11-23:
+
+11. How does the plug-in name the layout pages? The title prints the page name up to any "(".
+12. "JOBCODE - PROJECT" is fixed text in both page blocks. Should the plug-in fill it in, and from what, or do people edit it?
+13. The MATERIAL heading prints the Layer field, and FINISH prints Finish + Material. Is that intended?
+14. The template's fields are fixed, so what does turning a column off in the dialog do? An unwritten value prints `####` in some fields. (3.12)
+15. Should the Excel export include the hand-ticked tracking columns (CNC'D? to ASSEM.?)? (3.14)
 
 Resolved 2026-11-04: rebuild instead of fixing in place (1, 5). Detail views stay, adjustable by hand, instead of pictures; the template's `$DETAIL` names set the views, in world directions, with no automatic best angle (3.9).
 
