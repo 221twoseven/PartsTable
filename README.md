@@ -10,6 +10,7 @@ A Rhino 8 plug-in that turns the selected parts of a model into a parts table on
 - **Decided:** rebuild it from a clean structure, porting the pieces that work (SPEC section 5). The rebuild hasn't started.
 - **Next:** step 1 of the plan, "Numbers": a new `PartsTable` command (2.0) with the measuring code ported and fixed, plus the automated check (SPEC section 7).
 - **After 2.0:** four more commands, Update, Check, Clean and an Excel export (SPEC 3.14).
+- **To do:** [TODO.md](TODO.md) lists everything left: the plan steps, the template fixes found by the [wireframes](wireframes/README.md), and the decisions still needed.
 - **Open questions:** SPEC section 8. None of them block step 1. They're yours to decide: write each answer where the question is raised in SPEC.md, and move it from section 8 to the "Resolved" list with the date.
 
 ## Start here

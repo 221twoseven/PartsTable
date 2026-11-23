@@ -196,6 +196,7 @@ The row fields use the keys Name, DimX, DimY, DimZ, DimUnits, Layer, Material, F
 **Template fixes found by the wireframes.** Proposal: make them when the blocks are exported (step 3).
 - Parts Finishing labels its two views FRONT VIEW and BACK VIEW, but the rectangles are named `$DETAIL1` and `$DETAIL2`, so they'd get SW and NE isometric views. Rename them `$DETAIL1_Front` and `$DETAIL2_Back`.
 - Parts Finishing prints AREA with the length unit ("in"). It should be square units.
+- Several fields print `####` when their key is missing, such as PART OF in Assemblies mode and NOTES. The plug-in should write every key the template reads, even when the value is empty.
 
 **Page size:** every layout is 11×17 (Tabloid/Ledger) portrait, the size the blocks are drawn for. There is no paper-size option. Printing on Letter is done by scaling in Rhino's print dialog, not by the plug-in (decided 2026-10-07).
 
@@ -335,6 +336,8 @@ Each step is a separate commit, so a regression can be reverted on its own.
 **PM, day to day:** in Rhino, type `PartsTable` and press Enter. A toolbar button can be added later.
 
 **PM, install and update:** the release build is packaged as a Rhino package (`.yak`) and put in a shared folder. Each PM adds that folder once as a package source (Rhino → Options → Package Manager → Sources), then installs PartsTable from Rhino's `PackageManager`. Updates show up there. That avoids copying `.rhp` files around, and avoids the alternative of loading the `.rhp` straight from the share, which Rhino locks while running, so it can't be updated while anyone has Rhino open. **Decide:** which shared folder?
+
+**Before the first `.yak`:** replace the placeholders that Rhino's plug-in manager and Package Manager show: `Company` and `Description` in `PartsTable.csproj`, and the empty `PlugInDescription` fields in `Properties/AssemblyInfo.cs`.
 
 ---
 

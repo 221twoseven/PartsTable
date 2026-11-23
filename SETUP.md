@@ -80,7 +80,7 @@ GitHub is the archive. Work that isn't pushed exists only on your PC.
 | What | Where it lives | How it stays in sync |
 |---|---|---|
 | Code and docs | GitHub, `main` branch | `git pull` before you start, commit each finished piece, `git push` at the end of every session |
-| Decisions and status | SPEC.md, and "Where it stands" in README.md | Update them in the same commit as the code they describe. Date each decision, and move answered questions from SPEC section 8 to "Resolved" |
+| Decisions and status | SPEC.md, TODO.md, and "Where it stands" in README.md | Update them in the same commit as the code they describe. Date each decision, move answered questions from SPEC section 8 to "Resolved", and tick finished items in TODO.md |
 | Version number | `<Version>` in `PartsTable/PartsTable.csproj` | Bump it at each plan step (SPEC section 7). Rhino's `PlugInManager` shows it, so you can tell which build you're testing |
 | Builds PMs use | GitHub Releases, and the shared Package Manager folder | Every build handed to a PM gets a GitHub Release with its `.yak` attached, so each installed build traces back to its code. Packaging isn't set up yet (SPEC section 6) |
 | Table blocks | `2-7 Standard.3dm`, the office template, outside the repo | From step 3 the blocks are copied into the repo (`PartsTable/EmbeddedResources/PartsTableTemplate.3dm`). Re-export and commit whenever the office blocks change (SPEC 3.11) |
