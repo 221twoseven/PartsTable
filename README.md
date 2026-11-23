@@ -25,4 +25,3 @@ Ask Robert for these:
 
 - `2-7 Standard.3dm`, the office Rhino template that the table's page and row blocks come from (SPEC 3.11). Step 3 of the plan exports the blocks from it.
 - The 22-object test model (`Group01`, `Group11`) and a real job for spot checks (SPEC section 7).
-- `spike/`, a shelved Rhino.Inside thumbnail experiment. It was left out of the repo on purpose (SPEC section 1).
